@@ -120,6 +120,19 @@ class FormatTests(unittest.TestCase):
         plain, _ = html.parse(self.format('odam bor'))
         self.assertIn('│ 👤 Ali <Valiyev> 🚕\n│\n│ 📞', plain)
 
+    def test_phone_is_plain_text_without_copy_code_formatting(self):
+        formatted = self.format('odam bor 91 151 34 16')
+        plain, entities = html.parse(formatted)
+        self.assertIn('│ 📞 +998911513416', plain)
+        self.assertNotIn('<code>', formatted)
+        self.assertFalse(any(type(entity).__name__ == 'MessageEntityCode' for entity in entities))
+
+    def test_phone_and_route_have_one_blank_card_line(self):
+        plain, _ = html.parse(self.format('Yangiqorgondan Yunsobotga 1ta odam bor 91 151 34 16'))
+        self.assertIn('│ 📞 +998911513416\n│\n│ 📍 Yangiqo‘rg‘on → Yunusobod', plain)
+        no_route, _ = html.parse(self.format('odam bor 91 151 34 16'))
+        self.assertTrue(no_route.endswith('│ 📞 +998911513416\n╰─────────────────'))
+
     def test_private_basic_group_has_no_fake_message_link(self):
         self.assertIsNone(bot.build_message_link(-123, None, 7))
         self.assertEqual(bot.build_message_link(-100123, 'taxi', 7), 'https://t.me/taxi/7')
@@ -192,6 +205,9 @@ class RouteTests(unittest.TestCase):
             ('ТОШКЕНТДАН РИШТОНГА одам бор', 'Toshkent → Rishton'),
             ('Farg‘onadan Qo‘qonga pochta bor', 'Farg‘ona → Qo‘qon'),
             ('Toshkent dan Rishton ga 2 kishi bor', 'Toshkent → Rishton'),
+            ('Yangiqorgondan Yunsobotga 1ta odam bor', 'Yangiqo‘rg‘on → Yunusobod'),
+            ('Yunusoboddan Rishtonga odam bor', 'Yunusobod → Rishton'),
+            ('Янгиқўрғондан Юнусободга одам бор', 'Yangiqo‘rg‘on → Yunusobod'),
         ):
             self.assertEqual(bot.extract_route(text), expected, text)
 

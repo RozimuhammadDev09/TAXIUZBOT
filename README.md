@@ -23,6 +23,7 @@ Toshkentdan Rishtonga
 │ 👤 Ali Valiyev
 │
 │ 📞 +998901234567
+│
 │ 📍 Toshkent → Rishton
 ╰─────────────────
 ```
@@ -30,6 +31,8 @@ Toshkentdan Rishtonga
 Sarlavha va e’lon matni qalin (bold) ko‘rinishda yuboriladi. Username o‘rniga odamning Telegramdagi ko‘rinadigan ismi (niki) yoziladi; shu ismni bosganda username yoki ID orqali profil ochiladi. Username bo‘lmasa tayyor `InputUser` yoki manba xabariga asoslangan `InputUserFromMessage` mention ishlatiladi: ID keshda yo‘qligi uchun nik havolasi parserda o‘chib ketmaydi. Nik bilan telefon orasida bitta bo‘sh qator bor. Alohida profil/xabar havolasi va guruh nomi qatori chiqmaydi. Telefon profildan, mavjud keshdan yoki e’lon matnidan olinadi; hech qaysisida bo‘lmasa “Berkitilgan” yoziladi. [Telegram telefon maxfiyligi](https://core.telegram.org/type/privacykey) sabab botga berilmagan raqamni username/ID dan hisoblab chiqarib bo‘lmaydi. Yo‘nalish lotin/kirill matndagi tanilgan manzillar va `-dan`, `-ga` yoki strelka orqali mahalliy aniqlanadi; aniqlanmasa bu qator ham chiqmaydi. Yangi tarmoq so‘rovlari qo‘shilmagan. Anonim yuboruvchining shaxsiy profili bo‘lmasa havola chiqmaydi; ism olinmasa “Foydalanuvchi” yoziladi. E’lon matni avvalgidek 1800 UTF-16 birligidan oshsa qisqaradi, topilgan telefon alohida saqlanadi.
 
 ## Tezlik
+
+Telefon raqami nusxa olish uchun `code` formatida emas, oddiy matnda chiqadi. Telefon va yo‘nalish orasida ham bitta bo‘sh qator bor. Matnda yo‘nalish aniqlanmasa yo‘nalish qatori chiqarilmaydi; “Yunsobod/Yunsobot” kabi yozilishlar “Yunusobod” sifatida taniladi.
 
 - 511 ta ibora umumiy boshlanishlari birlashtirilgan regex orqali tekshiriladi. Katta/kichik harf, ortiqcha bo‘sh joy, yangi qator va turli apostroflar hisobga olinadi.
 - Xabarda mavjud guruh/profil ma’lumoti yoki LRU kesh ishlatiladi. Kesh to‘lganda faqat eng eski yozuv chiqadi.

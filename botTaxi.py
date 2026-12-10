@@ -492,6 +492,8 @@ def shorten(text, max_units):
 # Yo'nalish faqat matndan, tarmoq so'rovisiz aniqlanadi.
 ROUTE_PLACES = {
     'Toshkent': ('toshkent', 'tashkent', 'toshken', 'toshket', 'tosh', 'tow', 'тошкент', 'ташкент', 'тош'),
+    'Yunusobod': ('yunusobod', 'yunsobod', 'yunusobot', 'yunsobot', 'yunusabad',
+                  'юнусобод', 'юнсобод', 'юнусобот', 'юнсобот', 'юнусабад'),
     'Rishton': ('rishton', 'rishoton', 'риштон', 'риштан'),
     'Qo‘qon': ("qo'qon", 'qoqon', 'qoqan', 'қўқон', 'қоқон', 'коканд'),
     'Farg‘ona': ("farg'ona", 'fargona', 'фарғона', 'фаргона', 'фергана'),
@@ -586,10 +588,10 @@ def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_auth
         '╭─────────────────',
         f'│ 👤 {owner_display}',
         '│',
-        '│ 📞 ' + (f'<code>{phone}</code>' if phone else 'Berkitilgan'),
+        '│ 📞 ' + (escape(phone) if phone else 'Berkitilgan'),
     ]
     if route:
-        lines.append('│ 📍 ' + escape(route))
+        lines.extend(['│', '│ 📍 ' + escape(route)])
     lines.append('╰─────────────────')
     return '\n'.join(lines)
 
