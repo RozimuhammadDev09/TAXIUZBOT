@@ -17,7 +17,7 @@ def make_event(**overrides):
         is_group=True, is_channel=True,
         raw_text='Toshkentdan Rishtonga 2 kishi bor',
         chat=Channel(id=1234567890, title='Taxi & yo‘lovchi', photo=None, date=None),
-        sender=User(id=42, username='test_user'),
+        sender=User(id=42, first_name='Ali', last_name='Valiyev', username='test_user'),
         message=SimpleNamespace(post_author=None),
         get_chat=AsyncMock(), get_sender=AsyncMock(),
     )
@@ -55,7 +55,10 @@ class FormatTests(unittest.TestCase):
         return bot.format_announcement(
             text, -1001234567890, 7,
             {'title': 'Taxi <guruh> & yo‘l', 'username': None},
-            kwargs.get('sender', {'id': 42, 'is_user': True, 'username': None, 'phone': None}),
+            kwargs.get('sender', {
+                'id': 42, 'is_user': True, 'username': None,
+                'phone': None, 'display_name': 'Ali <Valiyev> 🚕',
+            }),
             kwargs.get('author'),
         )
 
@@ -66,9 +69,10 @@ class FormatTests(unittest.TestCase):
         self.assertIn('Taxi <guruh> & yo‘l', plain)
         self.assertIn('+998901234567', plain)
         self.assertIn('tg://user?id=42', formatted)
-        self.assertIn('https://t.me/c/1234567890/7', formatted)
-        self.assertIn('Profilga o‘tish', plain)
-        self.assertIn('Xabarga o‘tish', plain)
+        self.assertIn('Ali <Valiyev> 🚕', plain)
+        self.assertNotIn('https://t.me/c/', formatted)
+        self.assertNotIn('Profilga o‘tish', plain)
+        self.assertNotIn('Xabarga o‘tish', plain)
         self.assertTrue(entities)
 
     def test_long_emoji_text_fits_and_phone_is_retained(self):
@@ -93,23 +97,51 @@ class FormatTests(unittest.TestCase):
 
     def test_original_contact_rows_and_anonymous_author_are_preserved(self):
         plain, _ = html.parse(self.format('odam bor', sender=None, author='Ali <admin>'))
-        self.assertIn('Telefon: Berkitilgan', plain)
+        self.assertIn('│ 📞 Berkitilgan', plain)
         self.assertIn('Ali <admin>', plain)
 
-    def test_username_does_not_replace_explicit_profile_link(self):
+    def test_nickname_is_the_only_profile_link_and_username_is_hidden(self):
         formatted = self.format('odam bor', sender={
             'id': 42, 'is_user': True, 'username': 'test_user', 'phone': None,
+            'display_name': 'Ali Valiyev',
         })
         plain, entities = html.parse(formatted)
-        self.assertIn('E’lon egasi: @test_user', plain)
-        self.assertIn('Profilga o‘tish', plain)
-        self.assertIn('tg://user?id=42', formatted)
+        self.assertIn('👤 Ali Valiyev', plain)
+        self.assertNotIn('@test_user', plain)
+        self.assertNotIn('Profilga o‘tish', plain)
+        self.assertIn('https://t.me/test_user', formatted)
         linked_labels = [
             plain.encode('utf-16-le')[entity.offset * 2:(entity.offset + entity.length) * 2].decode('utf-16-le')
             for entity in entities if getattr(entity, 'url', None)
         ]
-        self.assertIn('Profilga o‘tish', linked_labels)
-        self.assertIn('Xabarga o‘tish', linked_labels)
+        self.assertEqual(linked_labels, ['Ali Valiyev'])
+
+    def test_title_and_message_body_are_bold(self):
+        text = 'Toshkentdan Rishtonga\n2 kishi bor. <tezroq>'
+        plain, entities = html.parse(self.format(text))
+        bold_labels = [
+            plain.encode('utf-16-le')[entity.offset * 2:(entity.offset + entity.length) * 2].decode('utf-16-le')
+            for entity in entities if type(entity).__name__ == 'MessageEntityBold'
+        ]
+        self.assertIn('TAXI • YANGI ZAKAZ', bold_labels)
+        self.assertIn(text, bold_labels)
+        self.assertIn('│ 📍 Toshkent → Rishton', plain)
+
+    def test_nickname_without_username_links_by_id(self):
+        formatted = self.format('odam bor')
+        plain, _ = html.parse(formatted)
+        self.assertIn('tg://user?id=42', formatted)
+        self.assertIn('Ali <Valiyev> 🚕', plain)
+
+    def test_sender_entity_supplies_telegram_display_name(self):
+        info = bot.sender_info_from_entity(make_event().sender, 42)
+        self.assertEqual(info['display_name'], 'Ali Valiyev')
+        channel = make_event().chat
+        self.assertEqual(bot.sender_info_from_entity(channel, -100123)['display_name'], channel.title)
+
+    def test_no_route_keeps_group_name(self):
+        plain, _ = html.parse(self.format('odam bor'))
+        self.assertIn('│ 📍 Guruh: Taxi <guruh> & yo‘l', plain)
 
     def test_only_active_secondary_username(self):
         user = SimpleNamespace(username=None, usernames=[
@@ -117,6 +149,28 @@ class FormatTests(unittest.TestCase):
             SimpleNamespace(username='current_name', active=True),
         ])
         self.assertEqual(bot.get_username(user), 'current_name')
+
+
+class RouteTests(unittest.TestCase):
+    def test_routes_follow_suffixes_in_both_scripts(self):
+        for text, expected in (
+            ('Toshkentdan Rishtonga 2 kishi bor', 'Toshkent → Rishton'),
+            ('Rishtonga Toshkentdan odam bor', 'Toshkent → Rishton'),
+            ('ТОШКЕНТДАН РИШТОНГА одам бор', 'Toshkent → Rishton'),
+            ('Farg‘onadan Qo‘qonga pochta bor', 'Farg‘ona → Qo‘qon'),
+            ('Toshkent dan Rishton ga 2 kishi bor', 'Toshkent → Rishton'),
+        ):
+            self.assertEqual(bot.extract_route(text), expected, text)
+
+    def test_explicit_route_separators(self):
+        for text in ('Toshkent → Rishton', 'Toshkent - Rishton', 'Toshkent\nRishton'):
+            self.assertEqual(bot.extract_route(text), 'Toshkent → Rishton')
+
+    def test_unknown_or_unrelated_locations_do_not_invent_route(self):
+        for text in ('odam bor', 'Toshkentlik haydovchilar Rishtonlik odamlar',
+                     'Toshkent yaxshi shahar Rishton ham yaxshi'):
+            self.assertIsNone(bot.extract_route(text), text)
+        self.assertEqual(bot.extract_route('Rishtonga odam bor'), '→ Rishton')
 
 
 class CacheTests(unittest.TestCase):
@@ -161,6 +215,8 @@ class HandlerTests(unittest.IsolatedAsyncioTestCase):
         event.get_sender.assert_not_awaited()
         self.client.send_message.assert_awaited_once()
         self.assertEqual(self.client.send_message.call_args.args[0], 'input_peer')
+        self.assertIn('Ali Valiyev</a>', self.client.send_message.call_args.args[1])
+        self.assertNotIn('@test_user', self.client.send_message.call_args.args[1])
 
     async def test_unmatched_private_skipped_and_target_chats_do_no_io(self):
         for values in (

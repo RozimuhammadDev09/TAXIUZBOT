@@ -367,11 +367,15 @@ def chat_info_from_entity(chat):
 
 
 def sender_info_from_entity(sender, sender_id):
+    display_name = ' '.join(part for part in (
+        getattr(sender, 'first_name', None), getattr(sender, 'last_name', None),
+    ) if part).strip() or getattr(sender, 'title', None) or 'Foydalanuvchi'
     return {
         'id': sender_id,
         'is_user': isinstance(sender, User),
         'username': get_username(sender),
         'phone': getattr(sender, 'phone', None),
+        'display_name': display_name,
     }
 
 
@@ -446,20 +450,74 @@ def shorten(text, max_units):
     return encoded[:(max_units - 1) * 2].decode('utf-16-le', errors='ignore').rstrip() + '…'
 
 
+# Yo'nalish faqat matndan, tarmoq so'rovisiz aniqlanadi.
+ROUTE_PLACES = {
+    'Toshkent': ('toshkent', 'tashkent', 'toshken', 'toshket', 'tosh', 'tow', 'тошкент', 'ташкент', 'тош'),
+    'Rishton': ('rishton', 'rishoton', 'риштон', 'риштан'),
+    'Qo‘qon': ("qo'qon", 'qoqon', 'qoqan', 'қўқон', 'қоқон', 'коканд'),
+    'Farg‘ona': ("farg'ona", 'fargona', 'фарғона', 'фаргона', 'фергана'),
+    'Bog‘dod': ("bog'dod", "bag'dod", 'bogdod', 'bagdod', 'боғдод', 'бағдод', 'багдод'),
+    'Buvayda': ('buvayda', 'бувайда'),
+    'Uchko‘prik': ("uchko'prik", 'uchkoprik', 'учкўприк', 'учкуприк'),
+    'Andijon': ('andijon', 'андижон', 'андижан'),
+    'Namangan': ('namangan', 'наманган'),
+    'Marg‘ilon': ("marg'ilon", 'margilon', 'марғилон', 'маргилон'),
+    'Chirchiq': ('chirchiq', 'чирчиқ', 'чирчик'),
+    'Gazalkent': ("g'azalkent", 'gazalkent', 'ғазалкент', 'газалкент'),
+    'Qibray': ('qibray', 'қибрай', 'кибрай'),
+    'Yangiyo‘l': ("yangiyo'l", 'yangiyol', 'yangiyul', 'янгийўл', 'янгиюл'),
+    'Zangiota': ('zangiota', 'зангиота'),
+    'Amirsoy': ('amirsoy', 'амирсой'),
+    'Yangiqo‘rg‘on': ("yangiqo'rg'on", 'yangiqorgon', 'янгиқўрғон', 'янгикургон'),
+    'Samarqand': ('samarqand', 'samarkand', 'самарқанд', 'самарканд'),
+    'Buxoro': ('buxoro', 'бухоро', 'бухара'),
+    'Jizzax': ('jizzax', 'жиззах'),
+    'Guliston': ('guliston', 'гулистон'),
+    'Qarshi': ('qarshi', 'қарши', 'карши'),
+    'Termiz': ('termiz', 'термиз'),
+    'Navoiy': ('navoiy', 'навоий'),
+    'Nukus': ('nukus', 'нукус'),
+    'Urganch': ('urganch', 'урганч'),
+    'Xiva': ('xiva', 'хива'),
+}
+ROUTE_ALIASES = {alias: name for name, aliases in ROUTE_PLACES.items() for alias in aliases}
+ROUTE_PLACE_RE = re.compile(
+    r'(?<!\w)(?P<place>' + '|'.join(re.escape(alias) for alias in sorted(ROUTE_ALIASES, key=len, reverse=True))
+    + r')(?:\s*(?P<suffix>dan|ga|ka|дан|тан|га|ка))?(?!\w)'
+)
+ROUTE_SEPARATOR_RE = re.compile(r'[\s→➡➜➔↔\-–—>»/,|:]*')
+
+
+def extract_route(text):
+    normalized = normalize_filter_text(text)
+    matches = list(ROUTE_PLACE_RE.finditer(normalized))
+    source = destination = None
+    for match in matches:
+        name = ROUTE_ALIASES[match['place']]
+        if match['suffix'] in ('dan', 'дан', 'тан') and source is None:
+            source = name
+        elif match['suffix'] in ('ga', 'ka', 'га', 'ка') and destination is None:
+            destination = name
+    if source and destination and source != destination:
+        return f'{source} → {destination}'
+    for first, second in zip(matches, matches[1:]):
+        # Ketma-ket yozilgan ikki manzil: Toshkent → Rishton / Toshkent Rishton.
+        if first['suffix'] or second['suffix']:
+            continue
+        start, end = ROUTE_ALIASES[first['place']], ROUTE_ALIASES[second['place']]
+        if start != end and ROUTE_SEPARATOR_RE.fullmatch(normalized[first.end():second.start()]):
+            return f'{start} → {end}'
+    if destination and not source:
+        return f'→ {destination}'
+    if source and not destination:
+        return f'{source} → …'
+    return None
+
+
 def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_author=None):
     # Asl mazmun va ajratilgan xatboshilar saqlanadi; ortiqcha bo'sh joylar qisqaradi.
     body = '\n'.join(line.strip() for line in text.splitlines()).strip()
     body = re.sub(r'\n{3,}', '\n\n', body)
-    lines = [
-        '🚖 ✨ <b>YANGI E’LON TOPILDI</b>',
-        '━━━━━━━━━━━━━━━━━━',
-        '',
-        '📝 <b>E’LON MATNI</b>',
-        escape(shorten(body, MAX_BODY_UNITS)),
-        '',
-        '📍 <b>Guruh:</b> ' + escape(shorten(chat_info['title'], 80)),
-        '',
-    ]
 
     phone = normalize_phone(sender_info['phone']) if sender_info and sender_info['phone'] else None
     if not phone:
@@ -470,31 +528,29 @@ def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_auth
     profile_url = None
     if sender_info:
         username = sender_info['username']
-        owner_display = escape('@' + username) if username else 'Berkitilgan'
-        # Username alohida ko'rsatiladi; profil havolasi doim o'z nomi bilan chiqadi.
-        if sender_info['is_user']:
-            profile_url = f"tg://user?id={sender_info['id']}"
-        elif username:
+        owner_display = escape(shorten(sender_info.get('display_name') or 'Foydalanuvchi', 100))
+        if username:
             profile_url = f'https://t.me/{username}'
+        elif sender_info['is_user']:
+            profile_url = f"tg://user?id={sender_info['id']}"
     else:
         owner_display = escape(shorten(post_author, 64)) if post_author else 'Anonim (guruh nomidan)'
 
-    lines.extend([
-        f'👤 <b>E’lon egasi:</b> {owner_display}',
-        '',
-        '📞 <b>Telefon:</b> ' + (f'<code>{phone}</code>' if phone else 'Berkitilgan'),
-        '',
-        '━━━━━━━━━━━━━━━━━━',
-        '',
-    ])
     if profile_url:
-        lines.append(f'💬 <a href="{escape(profile_url, quote=True)}"><b>Profilga o‘tish</b></a>')
-    msg_link = build_message_link(chat_id, chat_info['username'], msg_id)
-    if msg_link:
-        if profile_url:
-            lines.append('')
-        lines.append(f'📨 <a href="{escape(msg_link, quote=True)}"><b>Xabarga o‘tish</b></a>')
-    return '\n'.join(lines).rstrip()
+        owner_display = f'<a href="{escape(profile_url, quote=True)}">{owner_display}</a>'
+    route = extract_route(text)
+    location = route or 'Guruh: ' + shorten(chat_info['title'], 80)
+    return '\n'.join([
+        '🚕 <b>TAXI • YANGI ZAKAZ</b>',
+        '',
+        '<b>' + escape(shorten(body, MAX_BODY_UNITS)) + '</b>',
+        '',
+        '╭─────────────────',
+        f'│ 👤 {owner_display}',
+        '│ 📞 ' + (f'<code>{phone}</code>' if phone else 'Berkitilgan'),
+        '│ 📍 ' + escape(location),
+        '╰─────────────────',
+    ])
 
 
 # =================== HANDLER ===================
