@@ -10,7 +10,10 @@ from unittest.mock import AsyncMock, Mock, patch
 from telethon.extensions import html
 from telethon import TelegramClient, events, utils
 from telethon.sessions import MemorySession
-from telethon.tl.types import Channel, User, Message, PeerChannel, PeerUser, UpdateNewChannelMessage
+from telethon.tl.types import (
+    Channel, User, Message, PeerChannel, PeerUser, UpdateNewChannelMessage,
+    InputPeerChannel, InputUser, InputUserFromMessage, InputMessageEntityMentionName,
+)
 
 import botTaxi as bot
 
@@ -70,7 +73,7 @@ class FormatTests(unittest.TestCase):
         formatted = self.format('<b>odam bor</b> & 2 < 3\n\n+998 (90) 123-45-67')
         plain, entities = html.parse(formatted)
         self.assertIn('<b>odam bor</b> & 2 < 3', plain)
-        self.assertIn('Taxi <guruh> & yo‘l', plain)
+        self.assertNotIn('Taxi <guruh> & yo‘l', plain)
         self.assertIn('+998901234567', plain)
         self.assertIn('tg://user?id=42', formatted)
         self.assertIn('Ali <Valiyev> 🚕', plain)
@@ -87,13 +90,35 @@ class FormatTests(unittest.TestCase):
         self.assertIn('+998331234567', plain)
 
     def test_phones_and_invalid_long_numbers(self):
-        for raw in ('+998 90 123 45 67', '998901234567', '90-123-45-67', '331234567'):
+        for raw in ('+998 90 123 45 67', '998901234567', '90-123-45-67', '331234567',
+                    '+998 (90) 123-45-67', '90.123.45.67'):
             self.assertIsNotNone(bot.normalize_phone(raw))
             self.assertIsNotNone(bot.PHONE_RE.search(raw))
         for raw in ('9989012345678', '1234567890123456', '+1998901234567'):
             self.assertIsNone(bot.normalize_phone(raw))
             self.assertIsNone(bot.PHONE_RE.search(raw))
         self.assertIn('+998901234567', self.format('+998901234567\n2 kishi bor'))
+
+    def test_phone_next_to_passenger_count_is_not_hidden(self):
+        for text in ('+998901234567 2 kishi bor', '90 123 45 67 2 kishi bor',
+                     'odam bor +998(90)123-45-67', 'odam bor 90.123.45.67'):
+            plain, _ = html.parse(self.format(text))
+            self.assertIn('+998901234567', plain, text)
+            self.assertNotIn('Berkitilgan', plain, text)
+
+    def test_available_profile_phone_is_not_hidden(self):
+        for phone, expected in (('998901234567', '+998901234567'),
+                                ('77011234567', '+77011234567')):
+            plain, _ = html.parse(self.format('odam bor', sender={
+                'id': 42, 'is_user': True, 'username': None,
+                'phone': phone, 'display_name': 'Ali',
+            }))
+            self.assertIn(expected, plain)
+            self.assertNotIn('Berkitilgan', plain)
+
+    def test_nickname_and_phone_have_one_blank_card_line(self):
+        plain, _ = html.parse(self.format('odam bor'))
+        self.assertIn('│ 👤 Ali <Valiyev> 🚕\n│\n│ 📞', plain)
 
     def test_private_basic_group_has_no_fake_message_link(self):
         self.assertIsNone(bot.build_message_link(-123, None, 7))
@@ -143,9 +168,13 @@ class FormatTests(unittest.TestCase):
         channel = make_event().chat
         self.assertEqual(bot.sender_info_from_entity(channel, -100123)['display_name'], channel.title)
 
-    def test_no_route_keeps_group_name(self):
+    def test_group_row_is_removed_without_affecting_route(self):
         plain, _ = html.parse(self.format('odam bor'))
-        self.assertIn('│ 📍 Guruh: Taxi <guruh> & yo‘l', plain)
+        self.assertNotIn('Guruh:', plain)
+        self.assertNotIn('Taxi <guruh>', plain)
+        self.assertNotIn('📍', plain)
+        with_route, _ = html.parse(self.format('Toshkentdan Rishtonga odam bor'))
+        self.assertIn('│ 📍 Toshkent → Rishton', with_route)
 
     def test_only_active_secondary_username(self):
         user = SimpleNamespace(username=None, usernames=[
@@ -239,6 +268,54 @@ class HandlerTests(unittest.IsolatedAsyncioTestCase):
         event = make_event(chat=None, sender=None)
         await bot.handler(event)
         event.get_chat.assert_not_awaited()
+        event.get_sender.assert_not_awaited()
+
+    async def test_sparse_sender_does_not_erase_known_phone(self):
+        sender = User(id=42, first_name='Ali', phone='998901234567', username='ali')
+        await bot.get_sender_info(make_event(sender=sender))
+        sparse = User(id=42, first_name='Ali', username='ali')
+        event = make_event(sender=sparse)
+        info = await bot.get_sender_info(event)
+        self.assertEqual(info['phone'], '998901234567')
+        event.get_sender.assert_not_awaited()
+        plain, _ = html.parse(bot.format_announcement(
+            'odam bor', event.chat_id, event.id, {'title': 'Guruh', 'username': None}, info,
+        ))
+        self.assertNotIn('Berkitilgan', plain)
+        self.assertIn('+998901234567', plain)
+
+    async def test_min_sender_merges_new_phone_and_retains_known_username(self):
+        await bot.get_sender_info(make_event(sender=User(id=42, first_name='Ali', username='ali')))
+        event = make_event(sender=User(id=42, first_name='Ali', phone='998901234567', min=True))
+        info = await bot.get_sender_info(event)
+        self.assertEqual(info['username'], 'ali')
+        self.assertEqual(info['phone'], '998901234567')
+        event.get_sender.assert_not_awaited()
+
+    async def test_username_missing_uses_known_user_without_resolving_id_again(self):
+        event = make_event(sender=User(id=42, access_hash=123456, first_name='Ali', phone='998901234567'))
+        await bot.handler(event)
+        call = self.client.send_message.call_args
+        self.assertIsNone(call.kwargs['parse_mode'])
+        mentions = [e for e in call.kwargs['formatting_entities'] if isinstance(e, InputMessageEntityMentionName)]
+        self.assertEqual(len(mentions), 1)
+        self.assertIsInstance(mentions[0].user_id, InputUser)
+        self.assertEqual(mentions[0].user_id.user_id, 42)
+        self.assertEqual(mentions[0].user_id.access_hash, 123456)
+        self.assertIn('+998901234567', call.args[1])
+        event.get_sender.assert_not_awaited()
+
+    async def test_id_only_profile_uses_source_message_when_no_access_hash(self):
+        event = make_event(
+            sender=User(id=42, first_name='Ali'),
+            input_chat=InputPeerChannel(1234567890, 123456),
+        )
+        await bot.handler(event)
+        entities = self.client.send_message.call_args.kwargs['formatting_entities']
+        mention = next(e for e in entities if isinstance(e, InputMessageEntityMentionName))
+        self.assertIsInstance(mention.user_id, InputUserFromMessage)
+        self.assertEqual(mention.user_id.user_id, 42)
+        self.assertEqual(mention.user_id.msg_id, event.id)
         event.get_sender.assert_not_awaited()
 
     async def test_metadata_timeout_still_delivers_with_profile(self):

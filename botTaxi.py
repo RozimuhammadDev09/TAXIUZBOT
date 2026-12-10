@@ -6,7 +6,11 @@ from collections import Counter, OrderedDict
 from contextlib import suppress
 from html import escape
 from telethon import TelegramClient, events
-from telethon.tl.types import Channel, Chat, User
+from telethon.extensions import html as telegram_html
+from telethon.tl.types import (
+    Channel, Chat, User, InputUser, InputUserFromMessage, InputPeerUser,
+    InputPeerUserFromMessage, InputMessageEntityMentionName, MessageEntityTextUrl,
+)
 
 # =================== TELEGRAM API ===================
 api_id = 27447845
@@ -267,8 +271,8 @@ def matches_keywords(text):
 
 # =================== TELEFON REGEX ===================
 PHONE_RE = re.compile(
-    r'(?<![\d+])(?:\+?998[ \t()-]*)?'
-    r'[1-9](?:[ \t()-]*\d){8}(?![ \t()-]*\d)'
+    r'(?<![\d+])(?:\+?998[ \t().-]*)?'
+    r'\(?[1-9]\d\)?[ \t.-]*\d{3}[ \t.-]*\d{2}[ \t.-]*\d{2}(?!\d)'
 )
 DIGITS_RE = re.compile(r'\D')
 
@@ -279,6 +283,19 @@ def normalize_phone(raw):
         return '+' + digits
     if len(digits) == 9:
         return '+998' + digits
+    return None
+
+
+def normalize_profile_phone(raw):
+    """Telegram profilida raqam xalqaro formatda keladi; boshqa davlat ham saqlanadi."""
+    if not raw:
+        return None
+    phone = normalize_phone(raw)
+    if phone:
+        return phone
+    digits = DIGITS_RE.sub('', raw)
+    if 7 <= len(digits) <= 15 and digits[0] != '0':
+        return '+' + digits
     return None
 
 
@@ -371,17 +388,30 @@ def chat_info_from_entity(chat):
     }
 
 
-def sender_info_from_entity(sender, sender_id):
+def sender_info_from_entity(sender, sender_id, cached=None):
     display_name = ' '.join(part for part in (
         getattr(sender, 'first_name', None), getattr(sender, 'last_name', None),
     ) if part).strip() or getattr(sender, 'title', None) or 'Foydalanuvchi'
-    return {
+    info = {
         'id': sender_id,
         'is_user': isinstance(sender, User),
         'username': get_username(sender),
         'phone': getattr(sender, 'phone', None),
         'display_name': display_name,
+        'input_user': InputUser(sender_id, sender.access_hash)
+        if isinstance(sender, User) and sender.access_hash is not None and not sender.min else None,
     }
+    if cached:
+        # Qisqa entity to'liq keshdagi mavjud aloqa ma'lumotini yo'qotmasin.
+        if not normalize_profile_phone(info['phone']):
+            info['phone'] = cached.get('phone')
+        if getattr(sender, 'min', False) and not info['username']:
+            info['username'] = cached.get('username')
+        if display_name == 'Foydalanuvchi':
+            info['display_name'] = cached.get('display_name') or display_name
+        if info['input_user'] is None:
+            info['input_user'] = cached.get('input_user')
+    return info
 
 
 async def resolve_metadata(event, kind, key):
@@ -428,10 +458,14 @@ async def get_sender_info(event):
     sender = getattr(event, 'sender', None)
     cached = SENDER_CACHE.get(sender_id)
     if sender is not None and not getattr(sender, 'min', False):
-        info = sender_info_from_entity(sender, sender_id)
+        info = sender_info_from_entity(sender, sender_id, cached)
         SENDER_CACHE.put(sender_id, info)
         return info
     if cached:
+        if sender is not None:
+            info = sender_info_from_entity(sender, sender_id, cached)
+            SENDER_CACHE.put(sender_id, info)
+            return info
         return cached
     resolved = await resolve_metadata(event, 'sender', sender_id)
     if resolved is not None:
@@ -524,7 +558,7 @@ def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_auth
     body = '\n'.join(line.strip() for line in text.splitlines()).strip()
     body = re.sub(r'\n{3,}', '\n\n', body)
 
-    phone = normalize_phone(sender_info['phone']) if sender_info and sender_info['phone'] else None
+    phone = normalize_profile_phone(sender_info.get('phone')) if sender_info else None
     if not phone:
         for match in PHONE_RE.finditer(text):
             phone = normalize_phone(match.group())
@@ -532,11 +566,11 @@ def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_auth
                 break
     profile_url = None
     if sender_info:
-        username = sender_info['username']
+        username = sender_info.get('username')
         owner_display = escape(shorten(sender_info.get('display_name') or 'Foydalanuvchi', 100))
         if username:
             profile_url = f'https://t.me/{username}'
-        elif sender_info['is_user']:
+        elif sender_info.get('is_user') and sender_info.get('id'):
             profile_url = f"tg://user?id={sender_info['id']}"
     else:
         owner_display = escape(shorten(post_author, 64)) if post_author else 'Anonim (guruh nomidan)'
@@ -544,21 +578,53 @@ def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_auth
     if profile_url:
         owner_display = f'<a href="{escape(profile_url, quote=True)}">{owner_display}</a>'
     route = extract_route(text)
-    location = route or 'Guruh: ' + shorten(chat_info['title'], 80)
-    return '\n'.join([
+    lines = [
         '🚕 <b>TAXI • YANGI ZAKAZ</b>',
         '',
         '<b>' + escape(shorten(body, MAX_BODY_UNITS)) + '</b>',
         '',
         '╭─────────────────',
         f'│ 👤 {owner_display}',
+        '│',
         '│ 📞 ' + (f'<code>{phone}</code>' if phone else 'Berkitilgan'),
-        '│ 📍 ' + escape(location),
-        '╰─────────────────',
-    ])
+    ]
+    if route:
+        lines.append('│ 📍 ' + escape(route))
+    lines.append('╰─────────────────')
+    return '\n'.join(lines)
 
 
 # =================== HANDLER ===================
+def prepare_profile_mention(message_text, sender_info, event):
+    """Username yo'q bo'lsa, nik havolasi uchun tayyor InputUser ishlatiladi.
+
+    Oddiy HTML parser ID'ni keshdan topolmasa havolani o'chirishi mumkin.
+    Manba xabari/profilidagi ma'lumotdan foydalanish qo'shimcha RPC talab qilmaydi.
+    """
+    if not sender_info or not sender_info.get('is_user') or sender_info.get('username'):
+        return message_text, {'parse_mode': 'html'}
+    input_user = sender_info.get('input_user')
+    if input_user is None:
+        input_sender = getattr(event, 'input_sender', None)
+        if isinstance(input_sender, InputPeerUser):
+            input_user = InputUser(input_sender.user_id, input_sender.access_hash)
+        elif isinstance(input_sender, InputPeerUserFromMessage):
+            input_user = InputUserFromMessage(input_sender.peer, input_sender.msg_id, input_sender.user_id)
+    if input_user is None:
+        input_chat = getattr(event, 'input_chat', None)
+        if input_chat is not None:
+            input_user = InputUserFromMessage(input_chat, event.id, sender_info['id'])
+    if input_user is None:
+        # Sessiyadagi odatiy ID yechimi qoladi; taxminiy access_hash ishlatilmaydi.
+        return message_text, {'parse_mode': 'html'}
+    plain, entities = telegram_html.parse(message_text)
+    profile_url = f"tg://user?id={sender_info['id']}"
+    for index, entity in enumerate(entities):
+        if isinstance(entity, MessageEntityTextUrl) and entity.url == profile_url:
+            entities[index] = InputMessageEntityMentionName(entity.offset, entity.length, input_user)
+    return plain, {'parse_mode': None, 'formatting_entities': entities}
+
+
 async def observe_update(update):
     FLOW_COUNTS['updates'] += 1
 
@@ -586,9 +652,10 @@ async def handler(event):
             text, event.chat_id, event.id, chat_info, sender_info,
             getattr(event.message, 'post_author', None),
         )
+        message_text, formatting = prepare_profile_mention(message_text, sender_info, event)
         # InputPeer oldindan topilgan: har e'londa manzilni SQLite'dan izlamaydi.
         results = await asyncio.gather(*(
-            client.send_message(entity, message_text, parse_mode='html', link_preview=False)
+            client.send_message(entity, message_text, **formatting, link_preview=False)
             for entity in TARGET_ENTITIES.values()
         ), return_exceptions=True)
         for target_id, result in zip(TARGET_ENTITIES, results):
