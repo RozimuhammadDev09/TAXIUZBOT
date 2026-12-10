@@ -223,8 +223,66 @@ KEYWORDS_TRANSLIT = (
     KEYWORDS_TRANSLIT_BOSHQA
 )
 
-# Ikkala ro'yxatni (lotincha + kirillcha) birlashtiramiz va aniq takrorlarni olib tashlaymiz.
-KEYWORDS = list(dict.fromkeys(KEYWORDS_BASE + KEYWORDS_TRANSLIT))
+# Foydalanuvchi tasdiqlagan qo'shimcha iboralar (24 lotincha + 24 kirillcha).
+KEYWORDS_ADDITIONAL_LATIN = [
+    'chichiqdan 1 ayol bor uchkuprikka keladi',
+    'chirchiqdan 1 ayol bor',
+    'chirchiqdan bir ayol bor',
+    'chirchiqdan 1ta ayol bor',
+    'chirchiqdan uchkoprikka ayol bor',
+    'chirchiqdan uchko‘prikka keladi',
+    'ayollar bolsin',
+    'ayollar bo‘lsin',
+    'ayol kishi bolsin',
+    'ayol kishisi bo‘lsin',
+    'ayoli bor mashina kerak',
+    'ayollar bor mashina bormi',
+    '1kishi xozirga ekan',
+    '1 kishi hozirga ekan',
+    'bir kishi hozirga ekan',
+    '1ta odam hozirga bor',
+    'hozirga 1 kishi bor ekan',
+    'hozirga bir odam bor',
+    'maksuim gorkidan',
+    'maksim gorkidan',
+    'maksim gorkiydan',
+    'maxim gorkiydan',
+    'maksim gorkiydan odam bor',
+    'maksim gorkiydan 1 kishi bor',
+]
+
+KEYWORDS_ADDITIONAL_CYRILLIC = [
+    'чичиқдан 1 аёл бор учкуприкка келади',
+    'чирчиқдан 1 аёл бор',
+    'чирчиқдан бир аёл бор',
+    'чирчиқдан 1та аёл бор',
+    'чирчиқдан учкоприкка аёл бор',
+    'чирчиқдан учкўприкка келади',
+    'аёллар болсин',
+    'аёллар бўлсин',
+    'аёл киши болсин',
+    'аёл кишиси бўлсин',
+    'аёли бор машина керак',
+    'аёллар бор машина борми',
+    '1киши хозирга экан',
+    '1 киши ҳозирга экан',
+    'бир киши ҳозирга экан',
+    '1та одам ҳозирга бор',
+    'ҳозирга 1 киши бор экан',
+    'ҳозирга бир одам бор',
+    'максуим горкидан',
+    'максим горкидан',
+    'максим горкийдан',
+    'максим горкийдан',
+    'максим горкийдан одам бор',
+    'максим горкийдан 1 киши бор',
+]
+
+# Lotincha va kirillcha ro'yxatlar birlashtiriladi, aniq takrorlar olib tashlanadi.
+KEYWORDS = list(dict.fromkeys(
+    KEYWORDS_BASE + KEYWORDS_TRANSLIT +
+    KEYWORDS_ADDITIONAL_LATIN + KEYWORDS_ADDITIONAL_CYRILLIC
+))
 
 WHITESPACE_RE = re.compile(r'\s+')
 APOSTROPHES = str.maketrans({

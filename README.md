@@ -34,7 +34,7 @@ Sarlavha va e’lon matni qalin (bold) ko‘rinishda yuboriladi. Username o‘rn
 
 Telefon raqami nusxa olish uchun `code` formatida emas, oddiy matnda chiqadi. Telefon va yo‘nalish orasida ham bitta bo‘sh qator bor. Matnda yo‘nalish aniqlanmasa yo‘nalish qatori chiqarilmaydi; “Yunsobod/Yunsobot” kabi yozilishlar “Yunusobod” sifatida taniladi.
 
-- 511 ta ibora umumiy boshlanishlari birlashtirilgan regex orqali tekshiriladi. Katta/kichik harf, ortiqcha bo‘sh joy, yangi qator va turli apostroflar hisobga olinadi.
+- 558 ta takrorsiz ibora umumiy boshlanishlari birlashtirilgan regex orqali tekshiriladi. Katta/kichik harf, ortiqcha bo‘sh joy, yangi qator va turli apostroflar hisobga olinadi.
 - Xabarda mavjud guruh/profil ma’lumoti yoki LRU kesh ishlatiladi. Kesh to‘lganda faqat eng eski yozuv chiqadi.
 - Bir xil profil uchun parallel so‘rovlar birlashtiriladi. Yetishmagan metadata uchun kutish `METADATA_TIMEOUT = 0.35` soniya bilan chegaralangan. Shu vaqtda javob kelmasa ism/profil telefoni chiqmasligi mumkin; matndagi telefon va nik qatoridagi profil ID havolasi saqlanadi.
 - Yuborish manzillari boshida `InputPeer` sifatida tayyorlanadi. Mos kelmagan xabarlar metadata so‘ramaydi. Mos e’lonlar va turli manzillarga yuborish parallel bajariladi.
