@@ -2,7 +2,7 @@ import re
 import time
 import asyncio
 import logging
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from contextlib import suppress
 from html import escape
 from telethon import TelegramClient, events
@@ -324,6 +324,8 @@ MAX_SENDER_CACHE = 8000
 MAX_CHAT_CACHE = 4000
 METADATA_TIMEOUT = 0.35  # Kam uchraydigan tarmoq so'rovi e'lonni ushlab qolmasin.
 MAX_BODY_UNITS = 1800
+GROUP_REFRESH_INTERVAL = 60
+GROUP_REFRESH_TIMEOUT = 120
 
 
 class TTLCache:
@@ -357,6 +359,9 @@ SENDER_CACHE = TTLCache(MAX_SENDER_CACHE)
 METADATA_REQUESTS = {}
 TARGET_ENTITIES = {}
 SKIPPED_CHATS = frozenset(SKIP_CHAT_IDS) | frozenset(TARGET_CHAT_IDS)
+MONITORED_CHAT_IDS = set()
+FLOW_COUNTS = Counter()
+DELIVERY_READY = None
 
 
 def chat_info_from_entity(chat):
@@ -554,13 +559,28 @@ def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_auth
 
 
 # =================== HANDLER ===================
+async def observe_update(update):
+    FLOW_COUNTS['updates'] += 1
+
+
 async def handler(event):
-    if not (event.is_group or event.is_channel) or event.chat_id in SKIPPED_CHATS:
+    FLOW_COUNTS['messages'] += 1
+    if not (event.is_group or event.is_channel):
+        return
+    FLOW_COUNTS['group_messages'] += 1
+    if event.chat_id in SKIPPED_CHATS:
+        FLOW_COUNTS['skipped'] += 1
         return
     text = event.raw_text
     if not matches_keywords(text):
         return
+    FLOW_COUNTS['matched'] += 1
     try:
+        # Start paytida kelgan mos xabarlar manzil tayyor bo'lguncha saqlanadi.
+        if DELIVERY_READY is not None:
+            await DELIVERY_READY.wait()
+        if not TARGET_ENTITIES:
+            raise RuntimeError('Yuborish manzillari tayyor emas')
         chat_info, sender_info = await asyncio.gather(get_chat_info(event), get_sender_info(event))
         message_text = format_announcement(
             text, event.chat_id, event.id, chat_info, sender_info,
@@ -573,59 +593,100 @@ async def handler(event):
         ), return_exceptions=True)
         for target_id, result in zip(TARGET_ENTITIES, results):
             if isinstance(result, Exception):
+                FLOW_COUNTS['errors'] += 1
                 logger.error('E’lon yuborilmadi: manzil=%s, xabar=%s/%s: %s',
                              target_id, event.chat_id, event.id, result)
+            else:
+                FLOW_COUNTS['sent'] += 1
         # Har e'londa konsolga yozish katta oqimda ortiqcha I/O qiladi.
         logger.debug('E’lon qayta ishlandi: %s/%s', event.chat_id, event.id)
     except Exception:
+        FLOW_COUNTS['errors'] += 1
         logger.exception('E’lonni qayta ishlashda xatolik: %s/%s', event.chat_id, event.id)
 
 
 # =================== START ===================
 async def warm_up_cache():
-    count = 0
-    async for dialog in client.iter_dialogs():
+    discovered = set()
+    async for dialog in client.iter_dialogs(ignore_migrated=True):
         entity = dialog.entity
         if isinstance(entity, (Channel, Chat)):
             CHAT_CACHE.put(dialog.id, chat_info_from_entity(entity))
-            count += 1
-    return count
+            if dialog.id not in SKIPPED_CHATS:
+                discovered.add(dialog.id)
+    added = discovered - MONITORED_CHAT_IDS
+    MONITORED_CHAT_IDS.clear()
+    MONITORED_CHAT_IDS.update(discovered)
+    if added:
+        logger.info('Nazoratga %s ta guruh/kanal qo‘shildi', len(added))
+    return len(discovered)
+
+
+async def request_update_sync():
+    try:
+        # Telethon'ning rasmiy catch_up metodi update farqlarini so'raydi.
+        await client.catch_up()
+    except Exception:
+        logger.exception('Telegram yangilanishlarini qayta so‘rashda xatolik')
+
+
+def log_flow_status():
+    logger.info(
+        'Oqim: update=%s, xabar=%s, guruh_xabari=%s, chetlatilgan=%s, '
+        'mos=%s, yuborilgan=%s, xato=%s; nazorat=%s ta guruh/kanal',
+        FLOW_COUNTS['updates'], FLOW_COUNTS['messages'], FLOW_COUNTS['group_messages'],
+        FLOW_COUNTS['skipped'], FLOW_COUNTS['matched'], FLOW_COUNTS['sent'],
+        FLOW_COUNTS['errors'], len(MONITORED_CHAT_IDS),
+    )
 
 
 async def cache_refresher():
     while True:
-        await asyncio.sleep(900)
+        await asyncio.sleep(GROUP_REFRESH_INTERVAL)
         try:
-            count = await warm_up_cache()
-            logger.info('Kesh yangilandi: %s ta guruh/kanal', count)
+            count = await asyncio.wait_for(warm_up_cache(), timeout=GROUP_REFRESH_TIMEOUT)
+            logger.info('Guruhlar yangilandi: %s ta; navbatdagi tekshiruv %s soniyada',
+                        count, GROUP_REFRESH_INTERVAL)
         except Exception:
             logger.exception('Kesh yangilashda xatolik')
+        await request_update_sync()
+        log_flow_status()
 
 
 async def main():
-    global client
-    client = TelegramClient('taxi_session', api_id, api_hash, sequential_updates=False)
-    await client.start()
+    global client, DELIVERY_READY
+    client = TelegramClient(
+        'taxi_session', api_id, api_hash,
+        sequential_updates=False, receive_updates=True, auto_reconnect=True,
+    )
+    DELIVERY_READY = asyncio.Event()
+    TARGET_ENTITIES.clear()
+    FLOW_COUNTS.clear()
+    # Tinglovchilar ulanishdan avval qo'shiladi: start paytidagi xabar ham yo'qolmaydi.
+    client.add_event_handler(observe_update, events.Raw())
+    client.add_event_handler(handler, events.NewMessage())
     refresher = None
     try:
+        await client.start()
         count = None
-        # Handler faqat manzillar tayyor bo'lgach ulanadi.
         for target_id in dict.fromkeys(TARGET_CHAT_IDS):
             try:
                 TARGET_ENTITIES[target_id] = await client.get_input_entity(target_id)
             except ValueError:
                 # Yangi sessiyada ID/access_hash hali saqlanmagan bo'lishi mumkin.
-                count = await warm_up_cache()
+                count = await asyncio.wait_for(warm_up_cache(), timeout=GROUP_REFRESH_TIMEOUT)
                 TARGET_ENTITIES[target_id] = await client.get_input_entity(target_id)
-        client.add_event_handler(handler, events.NewMessage(incoming=True))
+        DELIVERY_READY.set()
         # Keshni to'ldirish davomida ham kelgan e'lonlar qayta ishlanadi.
         try:
             if count is None:
-                count = await warm_up_cache()
-            logger.info('Taxi bot ishga tushdi: %s ta guruh/kanal', count)
+                count = await asyncio.wait_for(warm_up_cache(), timeout=GROUP_REFRESH_TIMEOUT)
+            logger.info('Taxi bot ishga tushdi: %s ta guruh/kanal; yangilash har %s soniyada',
+                        count, GROUP_REFRESH_INTERVAL)
         except Exception:
             logger.exception('Boshlang‘ich kesh to‘lmadi; bot ishlashda davom etadi')
-        refresher = asyncio.create_task(cache_refresher())
+        await request_update_sync()
+        refresher = asyncio.create_task(cache_refresher(), name='group_refresher')
         await client.run_until_disconnected()
     finally:
         tasks = list(METADATA_REQUESTS.values())
@@ -636,6 +697,7 @@ async def main():
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
         await client.disconnect()
+        DELIVERY_READY = None
 
 
 if __name__ == '__main__':

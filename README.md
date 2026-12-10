@@ -36,6 +36,22 @@ Sarlavha va e’lon matni qalin (bold) ko‘rinishda yuboriladi. Username o‘rn
 - Yuborish manzillari boshida `InputPeer` sifatida tayyorlanadi. Mos kelmagan xabarlar metadata so‘ramaydi. Mos e’lonlar va turli manzillarga yuborish parallel bajariladi.
 - Har e’londa konsolga yozish o‘chirilgan; xatolar odatdagidek yoziladi. Telegramning kutish cheklovlari Telethon orqali bajariladi.
 
+## Guruhlarni yangilash va server diagnostikasi
+
+Guruh/kanallar ro‘yxati avvalgi 15 daqiqa o‘rniga har 60 soniyada qayta olinadi (`GROUP_REFRESH_INTERVAL`). Yangi qo‘shilgan guruh avtomatik keshga tushadi; handler guruhlar ro‘yxati bilan cheklanmaydi. Har tekshiruvdan so‘ng [Telethon catch_up](https://docs.telethon.dev/en/stable/modules/client.html#telethon.client.updates.UpdateMethods.catch_up) orqali o‘tkazib yuborilgan yangilanishlar qayta so‘raladi. Xabar tinglovchilari ulanishdan oldin qo‘shiladi; yuborish manzili tayyor bo‘lguncha mos xabarlar kutadi. Sessiya akkauntining o‘z xabarlari ham boshqa guruhlarda tekshiriladi, qabul qiluvchi guruh esa qayta yuborish halqasiga tushmasligi uchun chetlatiladi.
+
+Server logida har yangilanishdan keyin `Oqim:` qatori chiqadi. Hisoblar ishga tushgandan beri jamlanadi:
+
+- `update`: Telethon yetkazgan barcha yangilanishlar.
+- `xabar`: yangi xabar hodisalari; `guruh_xabari`: guruh/kanaldagi xabarlar.
+- `chetlatilgan`: SKIP yoki qabul qiluvchi guruhdagi xabarlar.
+- `mos`: kalit so‘zga mos e’lonlar; `yuborilgan`: muvaffaqiyatli manzilga yuborishlar.
+- `xato`: qayta ishlash/yuborish xatolari; xato tafsiloti alohida logga yoziladi.
+
+Masalan, boshqa akkauntdan boshqa manba guruhga `Toshkentdan Rishtonga 2 kishi bor` yuborib, keyingi `Oqim:` qatorini tekshiring. `xabar` o‘zgarmasa update oqimi/sessiya tekshiriladi; `guruh_xabari` oshib, `mos` oshmasa matn/chetlatilgan guruhlar tekshiriladi; `mos` oshib, `yuborilgan` oshmasa yuborish xatosi yoki Telegramning kutish logini ko‘ring.
+
+Telethon 1.40.0 dagi `Using async sessions support is an experimental feature` ogohlantirishi oddiy update preprocessing jarayonida ham chiqadi. Shu ogohlantirishni chiqaradigan haqiqiy Telethon preprocessing va dispatch yo‘li tarmoqsiz testda xabarni muvaffaqiyatli yuborish mockigacha yetkazadi; ogohlantirishning o‘zi to‘xtash sababi sifatida qabul qilinmaydi. Serverdagi aniq sabab yangi `Oqim:` va xatolik loglari bilan tekshiriladi.
+
 ## Tekshirish
 
 Telegramga ulanmasdan ishlaydi:

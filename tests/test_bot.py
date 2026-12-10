@@ -2,11 +2,15 @@ import asyncio
 import random
 import re
 import unittest
+from collections import Counter
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 from telethon.extensions import html
-from telethon.tl.types import Channel, User
+from telethon import TelegramClient, events, utils
+from telethon.sessions import MemorySession
+from telethon.tl.types import Channel, User, Message, PeerChannel, PeerUser, UpdateNewChannelMessage
 
 import botTaxi as bot
 
@@ -200,6 +204,8 @@ class HandlerTests(unittest.IsolatedAsyncioTestCase):
             patch.object(bot, 'SENDER_CACHE', bot.TTLCache(10)),
             patch.object(bot, 'METADATA_REQUESTS', {}),
             patch.object(bot, 'TARGET_ENTITIES', {-10099: 'input_peer'}),
+            patch.object(bot, 'DELIVERY_READY', None),
+            patch.object(bot, 'FLOW_COUNTS', Counter()),
         ]
         for item in self.patches:
             item.start()
@@ -261,6 +267,95 @@ class HandlerTests(unittest.IsolatedAsyncioTestCase):
             with self.assertLogs(bot.logger, level='ERROR'):
                 await bot.handler(make_event())
         self.assertEqual(self.client.send_message.await_count, 2)
+        self.assertEqual(bot.FLOW_COUNTS['sent'], 1)
+        self.assertEqual(bot.FLOW_COUNTS['errors'], 1)
+
+    async def test_startup_message_waits_until_targets_are_ready(self):
+        ready = asyncio.Event()
+        with patch.object(bot, 'DELIVERY_READY', ready):
+            task = asyncio.create_task(bot.handler(make_event()))
+            await asyncio.sleep(0)
+            self.client.send_message.assert_not_awaited()
+            ready.set()
+            await task
+        self.client.send_message.assert_awaited_once()
+
+    async def test_real_telethon_dispatch_handles_incoming_and_own_group_messages(self):
+        # Haqiqiy EventBuilder/dispatch, tarmoqqa ulanmaydi va sessiya faylini ochmaydi.
+        real = TelegramClient(MemorySession(), 12345, '0' * 32)
+        real._mb_entity_cache.set_self_user(100, False, 0)
+        real.send_message = AsyncMock()
+        real.add_event_handler(bot.observe_update, events.Raw())
+        real.add_event_handler(bot.handler, events.NewMessage())
+        channel = make_event().chat
+        channel.megagroup = True
+        sender = make_event().sender
+        with patch.object(bot, 'client', real):
+            for outgoing in (False, True):
+                message = Message(
+                    id=7, peer_id=PeerChannel(channel.id),
+                    date=datetime.now(timezone.utc), message='Toshkentdan Rishtonga 2 kishi bor',
+                    from_id=PeerUser(sender.id), out=outgoing,
+                )
+                update = UpdateNewChannelMessage(message, pts=1, pts_count=1)
+                # Serverdagi aynan shu warning oddiy preprocessing vaqtida chiqadi.
+                with self.assertWarnsRegex(UserWarning, 'Using async sessions support'):
+                    prepared = await utils.maybe_async(real._preprocess_updates([update], [sender], [channel]))
+                self.assertEqual(prepared, [update])
+                await real._dispatch_update(update)
+        self.assertEqual(real.send_message.await_count, 2)
+        self.assertEqual(bot.FLOW_COUNTS['updates'], 2)
+        self.assertEqual(bot.FLOW_COUNTS['messages'], 2)
+        self.assertEqual(bot.FLOW_COUNTS['matched'], 2)
+        self.assertEqual(bot.FLOW_COUNTS['sent'], 2)
+
+
+class RefreshTests(unittest.IsolatedAsyncioTestCase):
+    async def test_new_group_is_discovered_on_the_next_refresh(self):
+        first = make_event().chat
+        second = Channel(id=111222333, title='Yangi guruh', photo=None, date=None, megagroup=True)
+        scans = [[SimpleNamespace(id=-1001234567890, entity=first)], [
+            SimpleNamespace(id=-1001234567890, entity=first),
+            SimpleNamespace(id=-100111222333, entity=second),
+        ]]
+
+        async def dialogs(**kwargs):
+            self.assertTrue(kwargs['ignore_migrated'])
+            for dialog in scans.pop(0):
+                yield dialog
+
+        with patch.object(bot, 'client', SimpleNamespace(iter_dialogs=dialogs)), \
+                patch.object(bot, 'CHAT_CACHE', bot.TTLCache(10)), \
+                patch.object(bot, 'MONITORED_CHAT_IDS', set()):
+            self.assertEqual(await bot.warm_up_cache(), 1)
+            self.assertEqual(await bot.warm_up_cache(), 2)
+            self.assertIn(-100111222333, bot.MONITORED_CHAT_IDS)
+            self.assertEqual(bot.CHAT_CACHE.get(-100111222333)['title'], 'Yangi guruh')
+
+    async def test_refresh_repeats_every_60_seconds_and_requests_updates(self):
+        warm = AsyncMock(side_effect=[1, 2])
+        sync = AsyncMock()
+        sleep = AsyncMock(side_effect=[None, None, asyncio.CancelledError()])
+        with patch.object(bot.asyncio, 'sleep', sleep), \
+                patch.object(bot, 'warm_up_cache', warm), \
+                patch.object(bot, 'request_update_sync', sync), \
+                patch.object(bot, 'log_flow_status') as status:
+            with self.assertRaises(asyncio.CancelledError):
+                await bot.cache_refresher()
+        self.assertEqual(warm.await_count, 2)
+        self.assertEqual(sync.await_count, 2)
+        self.assertEqual(status.call_count, 2)
+        self.assertTrue(all(call.args == (60,) for call in sleep.call_args_list))
+
+    async def test_failed_refresh_still_syncs_updates_and_reports_flow(self):
+        with patch.object(bot.asyncio, 'sleep', AsyncMock(side_effect=[None, asyncio.CancelledError()])), \
+                patch.object(bot, 'warm_up_cache', AsyncMock(side_effect=RuntimeError('Network error'))), \
+                patch.object(bot, 'request_update_sync', AsyncMock()) as sync, \
+                patch.object(bot, 'log_flow_status') as status:
+            with self.assertLogs(bot.logger, level='ERROR'), self.assertRaises(asyncio.CancelledError):
+                await bot.cache_refresher()
+        sync.assert_awaited_once()
+        status.assert_called_once()
 
 
 class StartupTests(unittest.IsolatedAsyncioTestCase):
@@ -269,9 +364,15 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
             start=AsyncMock(), disconnect=AsyncMock(),
             get_input_entity=AsyncMock(return_value='ready_peer'),
             add_event_handler=Mock(), run_until_disconnected=AsyncMock(),
+            catch_up=AsyncMock(),
         )
         if needs_dialogs:
             fake.get_input_entity.side_effect = [ValueError('Missing entity'), 'ready_peer']
+
+        async def started():
+            self.assertEqual(fake.add_event_handler.call_count, 2)
+
+        fake.start.side_effect = started
         warm = AsyncMock(return_value=3)
         if cache_failure:
             warm.side_effect = RuntimeError('Dialog scan failed')
@@ -283,7 +384,11 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
             await bot.main()
             self.assertEqual(bot.TARGET_ENTITIES[bot.TARGET_CHAT_IDS[0]], 'ready_peer')
         warm.assert_awaited_once()
-        fake.add_event_handler.assert_called_once()
+        self.assertEqual(fake.add_event_handler.call_count, 2)
+        listener = fake.add_event_handler.call_args_list[1].args[1]
+        self.assertIsNone(listener.incoming)
+        self.assertIsNone(listener.outgoing)
+        fake.catch_up.assert_awaited_once()
         fake.run_until_disconnected.assert_awaited_once()
         fake.disconnect.assert_awaited_once()
         self.assertEqual(fake.get_input_entity.await_count, 2 if needs_dialogs else 1)
