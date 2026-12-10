@@ -130,7 +130,7 @@ class FormatTests(unittest.TestCase):
 
     def test_phone_and_customer_message_have_blank_line_in_new_layout(self):
         plain, _ = html.parse(self.format('Yangiqorgondan Yunsobotga 1ta odam bor 91 151 34 16'))
-        self.assertIn('📞 Telefon: +998911513416\n\n📝 Mijoz xabari:', plain)
+        self.assertIn('📞 Telefon: +998911513416\n\n📝 Matn:', plain)
         self.assertNotIn('╭', plain)
 
     def test_private_basic_group_has_no_fake_message_link(self):
@@ -170,9 +170,15 @@ class FormatTests(unittest.TestCase):
             for entity in entities if type(entity).__name__ == 'MessageEntityBold'
         ]
         self.assertIn('Yo‘lovchi xabari', bold_labels)
-        self.assertIn('Mijoz xabari:', bold_labels)
+        self.assertIn('Matn:', bold_labels)
         self.assertIn(text, plain)
         self.assertNotIn('User ID', plain)
+        quote_labels = [
+            plain.encode('utf-16-le')[entity.offset * 2:(entity.offset + entity.length) * 2].decode('utf-16-le')
+            for entity in entities if type(entity).__name__ == 'MessageEntityBlockquote'
+        ]
+        self.assertEqual(quote_labels, [text])
+        self.assertNotIn('Mijoz xabari:', plain)
 
     def test_nickname_without_username_links_by_id(self):
         formatted = self.format('odam bor')
@@ -192,7 +198,7 @@ class FormatTests(unittest.TestCase):
         self.assertNotIn('Taxi <guruh>', plain)
         self.assertNotIn('📍', plain)
         with_route, _ = html.parse(self.format('Toshkentdan Rishtonga odam bor'))
-        self.assertIn('Mijoz xabari: Toshkentdan Rishtonga odam bor', with_route)
+        self.assertIn('Matn:\nToshkentdan Rishtonga odam bor', with_route)
 
     def test_only_active_secondary_username(self):
         user = SimpleNamespace(username=None, usernames=[

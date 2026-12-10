@@ -24,7 +24,8 @@ Birinchi ulanishda Telegram telefon raqami va kirish kodi so‘raladi. Sessiya f
 
 📞 Telefon: +998901234567
 
-📝 Mijoz xabari: Toshkentdan Rishtonga 2 kishi bor, hozirga mashina kerak.
+📝 Matn:
+> Toshkentdan Rishtonga 2 kishi bor, hozirga mashina kerak.
 
 👤 Mijoz lichkasi
 
