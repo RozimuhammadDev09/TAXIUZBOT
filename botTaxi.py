@@ -100,6 +100,20 @@ KEYWORDS_BASE_ODAM_BOR = [
     "toshdan 2 kishimiz", "rishtonga 3 ta odam bor", "ayollari bor mashina kerak",
     "ayol kishisi bor mashina bormi", "oldi bo'sh mashina kerak", "orqa salonga odam bor",
     "hozirga yurib turgan mashina kerak", "hozirga yuradigan moshina bormi",
+    "andijonga kim oladi", "andijondan kim oladi", "andijonga kim yuryabdi", "andijondan kim yuryabdi",
+    "qoqonga odam bor", "qoqonga 1 kishi bor", "qoqonga 2 kishi bor", "qoqonga 3 kishi bor",
+    "andijondan qoqonga odam bor", "andijondan qoqonga 1 kishi bor", "andijondan qoqonga 2 kishi bor",
+    "andijondan qoqonga 3 kishi bor", "andijondan qoqonga 4 kishi bor", "andijondan qoqonga 5 kishi bor",
+    "andijondan pochta bor", "andijondan pochta bormi", "andijondan pochta kerak", "andijondan pochta ketadi",
+    "andijondan qoqonga pochta bor", "andijondan qoqonga pochta bormi", "andijondan qoqonga pochta kerak",
+    "andijondan qoqonga pochta ketadi", "andijondan qoqonga 1ta pochta bor", "andijondan qoqonga 2ta pochta bor",
+    "andijondan 2kishi bor", "andijondan 3kishi bor", "andijondan 4kishi bor", "andijondan 5kishi bor",
+    "qoqonga 2 kishi bor ekan", "qoqonga 3 kishi bor ekan", "qoqonga 4 kishi bor ekan", "qoqonga 5 kishi bor ekan",
+    "qoqonga moshina kk", "qoqonga moshina kerak", "qoqonga moshina bormi", "qoqonga moshina bor", "qoqonga moshina topaman",
+    "quqonga moshin kk", "quqonga moshina kerak", "quqonga moshina bormi", "quqonga moshina bor", "quqonga moshina topaman",
+    "qoqonga 1 kishi bor ekan", "qoqonga 2 kishi bor ekan", "qoqonga 3 kishi bor ekan", "qoqonga 4 kishi bor ekan",
+    "qoqonga 5 kishi bor ekan", "qoqonga 6 kishi bor ekan", "qoqonga 7 kishi bor ekan", "qoqonga 8 kishi bor ekan",
+    "andijondan yaypanga odam bor", "andijondan yaypanga 1 kishi bor", "andijondan yaypanga 2 kishi bor", "andijondan yaypanga 3 kishi bor",
 ]
 
 # --- MASHINA / MOSHINA KERAK ---
