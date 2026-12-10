@@ -5,6 +5,7 @@ import logging
 from collections import Counter, OrderedDict
 from contextlib import suppress
 from html import escape
+from random import randint
 from telethon import TelegramClient, events
 from telethon.extensions import html as telegram_html
 from telethon.tl.types import (
@@ -613,6 +614,19 @@ def extract_route(text):
     return None
 
 
+LARGE_PASSENGER_COUNT_RE = re.compile(
+    r'(?<!\w)(?:[34]\s*(?:-?\s*(?:ta|та)\s*)?'
+    r'|(?:uch(?:ta)?|to[\x27‘’ʻʼ`]?rt(?:ta)?|уч(?:та)?|т[ўу]рт(?:та)?)\s+)'
+    r'(?:odam|kishi(?:miz)?|kiwi|одам|киши(?:миз)?)(?!\w)',
+    re.IGNORECASE,
+)
+
+
+def choose_confidence(text):
+    """So'ralgan tasodifiy ko'rsatkich; haqiqiy ishonchlilik o'lchovi emas."""
+    return randint(30, 60) if LARGE_PASSENGER_COUNT_RE.search(text) else randint(70, 100)
+
+
 def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_author=None):
     # Asl mazmun va ajratilgan xatboshilar saqlanadi; ortiqcha bo'sh joylar qisqaradi.
     body = '\n'.join(line.strip() for line in text.splitlines()).strip()
@@ -625,8 +639,8 @@ def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_auth
             if phone:
                 break
     profile_url = None
+    username = sender_info.get('username') if sender_info else None
     if sender_info:
-        username = sender_info.get('username')
         owner_display = escape(shorten(sender_info.get('display_name') or 'Foydalanuvchi', 100))
         if username:
             profile_url = f'https://t.me/{username}'
@@ -637,20 +651,26 @@ def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_auth
 
     if profile_url:
         owner_display = f'<a href="{escape(profile_url, quote=True)}">{owner_display}</a>'
-    route = extract_route(text)
+    username_display = (
+        f'<a href="https://t.me/{escape(username, quote=True)}">@{escape(username)}</a>'
+        if username else 'Mavjud emas'
+    )
     lines = [
-        '🚕 <b>TAXI • YANGI ZAKAZ</b>',
+        '✅ <b>Yo‘lovchi xabari</b>',
         '',
-        '<b>' + escape(shorten(body, MAX_BODY_UNITS)) + '</b>',
+        f'🎯 <b>Ishonch:</b> {choose_confidence(text)}%',
         '',
-        '╭─────────────────',
-        f'│ 👤 {owner_display}',
-        '│',
-        '│ 📞 ' + (escape(phone) if phone else 'Berkitilgan'),
+        f'👤 <b>Mijoz:</b> {owner_display}',
+        '',
+        f'🔗 <b>Username:</b> {username_display}',
+        '',
+        '📞 <b>Telefon:</b> ' + (escape(phone) if phone else 'Berkitilgan'),
+        '',
+        '📝 <b>Mijoz xabari:</b> ' + escape(shorten(body, MAX_BODY_UNITS)),
     ]
-    if route:
-        lines.extend(['│', '│ 📍 ' + escape(route)])
-    lines.append('╰─────────────────')
+    if profile_url:
+        lines.extend(['', f'👤 <a href="{escape(profile_url, quote=True)}">Mijoz lichkasi</a>'])
+    lines.extend(['', '<a href="https://t.me/habarchi_super_bot">AVTO XABARCHI BOT</a>'])
     return '\n'.join(lines)
 
 

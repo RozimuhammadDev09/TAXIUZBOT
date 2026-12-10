@@ -116,22 +116,22 @@ class FormatTests(unittest.TestCase):
             self.assertIn(expected, plain)
             self.assertNotIn('Berkitilgan', plain)
 
-    def test_nickname_and_phone_have_one_blank_card_line(self):
+    def test_contact_rows_have_blank_lines(self):
         plain, _ = html.parse(self.format('odam bor'))
-        self.assertIn('│ 👤 Ali <Valiyev> 🚕\n│\n│ 📞', plain)
+        self.assertIn('👤 Mijoz: Ali <Valiyev> 🚕\n\n🔗 Username:', plain)
+        self.assertIn('Username: Mavjud emas\n\n📞 Telefon:', plain)
 
     def test_phone_is_plain_text_without_copy_code_formatting(self):
         formatted = self.format('odam bor 91 151 34 16')
         plain, entities = html.parse(formatted)
-        self.assertIn('│ 📞 +998911513416', plain)
+        self.assertIn('📞 Telefon: +998911513416', plain)
         self.assertNotIn('<code>', formatted)
         self.assertFalse(any(type(entity).__name__ == 'MessageEntityCode' for entity in entities))
 
-    def test_phone_and_route_have_one_blank_card_line(self):
+    def test_phone_and_customer_message_have_blank_line_in_new_layout(self):
         plain, _ = html.parse(self.format('Yangiqorgondan Yunsobotga 1ta odam bor 91 151 34 16'))
-        self.assertIn('│ 📞 +998911513416\n│\n│ 📍 Yangiqo‘rg‘on → Yunusobod', plain)
-        no_route, _ = html.parse(self.format('odam bor 91 151 34 16'))
-        self.assertTrue(no_route.endswith('│ 📞 +998911513416\n╰─────────────────'))
+        self.assertIn('📞 Telefon: +998911513416\n\n📝 Mijoz xabari:', plain)
+        self.assertNotIn('╭', plain)
 
     def test_private_basic_group_has_no_fake_message_link(self):
         self.assertIsNone(bot.build_message_link(-123, None, 7))
@@ -139,35 +139,40 @@ class FormatTests(unittest.TestCase):
 
     def test_original_contact_rows_and_anonymous_author_are_preserved(self):
         plain, _ = html.parse(self.format('odam bor', sender=None, author='Ali <admin>'))
-        self.assertIn('│ 📞 Berkitilgan', plain)
+        self.assertIn('📞 Telefon: Berkitilgan', plain)
         self.assertIn('Ali <admin>', plain)
 
-    def test_nickname_is_the_only_profile_link_and_username_is_hidden(self):
+    def test_nickname_private_chat_username_and_bot_links(self):
         formatted = self.format('odam bor', sender={
             'id': 42, 'is_user': True, 'username': 'test_user', 'phone': None,
             'display_name': 'Ali Valiyev',
         })
         plain, entities = html.parse(formatted)
-        self.assertIn('👤 Ali Valiyev', plain)
-        self.assertNotIn('@test_user', plain)
+        self.assertIn('👤 Mijoz: Ali Valiyev', plain)
+        self.assertIn('Username: @test_user', plain)
         self.assertNotIn('Profilga o‘tish', plain)
         self.assertIn('https://t.me/test_user', formatted)
         linked_labels = [
             plain.encode('utf-16-le')[entity.offset * 2:(entity.offset + entity.length) * 2].decode('utf-16-le')
             for entity in entities if getattr(entity, 'url', None)
         ]
-        self.assertEqual(linked_labels, ['Ali Valiyev'])
+        self.assertEqual(linked_labels, ['Ali Valiyev', '@test_user', 'Mijoz lichkasi', 'AVTO XABARCHI BOT'])
+        urls = [entity.url for entity in entities if getattr(entity, 'url', None)]
+        self.assertEqual(urls[:3], ['https://t.me/test_user'] * 3)
+        self.assertEqual(urls[-1], 'https://t.me/habarchi_super_bot')
+        self.assertNotIn('User ID', plain)
 
-    def test_title_and_message_body_are_bold(self):
+    def test_new_layout_labels_are_bold_and_message_is_preserved(self):
         text = 'Toshkentdan Rishtonga\n2 kishi bor. <tezroq>'
         plain, entities = html.parse(self.format(text))
         bold_labels = [
             plain.encode('utf-16-le')[entity.offset * 2:(entity.offset + entity.length) * 2].decode('utf-16-le')
             for entity in entities if type(entity).__name__ == 'MessageEntityBold'
         ]
-        self.assertIn('TAXI • YANGI ZAKAZ', bold_labels)
-        self.assertIn(text, bold_labels)
-        self.assertIn('│ 📍 Toshkent → Rishton', plain)
+        self.assertIn('Yo‘lovchi xabari', bold_labels)
+        self.assertIn('Mijoz xabari:', bold_labels)
+        self.assertIn(text, plain)
+        self.assertNotIn('User ID', plain)
 
     def test_nickname_without_username_links_by_id(self):
         formatted = self.format('odam bor')
@@ -187,7 +192,7 @@ class FormatTests(unittest.TestCase):
         self.assertNotIn('Taxi <guruh>', plain)
         self.assertNotIn('📍', plain)
         with_route, _ = html.parse(self.format('Toshkentdan Rishtonga odam bor'))
-        self.assertIn('│ 📍 Toshkent → Rishton', with_route)
+        self.assertIn('Mijoz xabari: Toshkentdan Rishtonga odam bor', with_route)
 
     def test_only_active_secondary_username(self):
         user = SimpleNamespace(username=None, usernames=[
@@ -195,6 +200,40 @@ class FormatTests(unittest.TestCase):
             SimpleNamespace(username='current_name', active=True),
         ])
         self.assertEqual(bot.get_username(user), 'current_name')
+
+
+class ConfidenceTests(unittest.TestCase):
+    def test_three_and_four_passengers_use_30_to_60_in_both_scripts(self):
+        for text in (
+            '4 ta odam bor', '3ta odam bor', '3 odam bor', '4kishi bor',
+            '3 kishimiz', '4-та одам бор', '3 киши бор',
+            'uchta odam bor', 'to‘rtta kishi bor', 'учта одам бор', 'тўртта киши бор',
+        ):
+            with self.subTest(text=text):
+                for endpoint in (0, 1):
+                    with patch.object(bot, 'randint', side_effect=lambda low, high: (low, high)[endpoint]):
+                        self.assertEqual(bot.choose_confidence(text), (30, 60)[endpoint])
+
+    def test_other_text_uses_70_to_100_without_matching_phone_digits(self):
+        for text in ('odam bor', '1 kishi bor', '2 ta odam bor', '34 ta odam bor',
+                     'telefon +998934123456', '3 ta mashina bor'):
+            with self.subTest(text=text):
+                with patch.object(bot, 'randint', return_value=82) as random_value:
+                    self.assertEqual(bot.choose_confidence(text), 82)
+                    random_value.assert_called_once_with(70, 100)
+
+    def test_visible_percentage_uses_the_requested_range(self):
+        with patch.object(bot, 'randint', return_value=47) as random_value:
+            formatted = bot.format_announcement(
+                'Toshkentga 4 ta odam bor', -1001, 7,
+                {'title': 'Guruh', 'username': None},
+                {'id': 42, 'is_user': True, 'username': None, 'display_name': 'Ali', 'phone': None},
+            )
+        plain, entities = html.parse(formatted)
+        self.assertIn('Ishonch: 47%', plain)
+        self.assertNotIn('User ID', plain)
+        self.assertEqual(sum(getattr(entity, 'url', None) == 'tg://user?id=42' for entity in entities), 2)
+        random_value.assert_called_once_with(30, 60)
 
 
 class RouteTests(unittest.TestCase):
@@ -267,7 +306,7 @@ class HandlerTests(unittest.IsolatedAsyncioTestCase):
         self.client.send_message.assert_awaited_once()
         self.assertEqual(self.client.send_message.call_args.args[0], 'input_peer')
         self.assertIn('Ali Valiyev</a>', self.client.send_message.call_args.args[1])
-        self.assertNotIn('@test_user', self.client.send_message.call_args.args[1])
+        self.assertIn('@test_user', self.client.send_message.call_args.args[1])
 
     async def test_unmatched_private_skipped_and_target_chats_do_no_io(self):
         for values in (
@@ -314,7 +353,7 @@ class HandlerTests(unittest.IsolatedAsyncioTestCase):
         call = self.client.send_message.call_args
         self.assertIsNone(call.kwargs['parse_mode'])
         mentions = [e for e in call.kwargs['formatting_entities'] if isinstance(e, InputMessageEntityMentionName)]
-        self.assertEqual(len(mentions), 1)
+        self.assertEqual(len(mentions), 2)
         self.assertIsInstance(mentions[0].user_id, InputUser)
         self.assertEqual(mentions[0].user_id.user_id, 42)
         self.assertEqual(mentions[0].user_id.access_hash, 123456)

@@ -14,25 +14,30 @@ Birinchi ulanishda Telegram telefon raqami va kirish kodi so‘raladi. Sessiya f
 ## E’lon ko‘rinishi
 
 ```text
-🚕 TAXI • YANGI ZAKAZ
+✅ Yo‘lovchi xabari
 
-Toshkentdan Rishtonga
-2 kishi bor, hozirga mashina kerak.
+🎯 Ishonch: 82%
 
-╭─────────────────
-│ 👤 Ali Valiyev
-│
-│ 📞 +998901234567
-│
-│ 📍 Toshkent → Rishton
-╰─────────────────
+👤 Mijoz: Ali Valiyev
+
+🔗 Username: @username
+
+📞 Telefon: +998901234567
+
+📝 Mijoz xabari: Toshkentdan Rishtonga 2 kishi bor, hozirga mashina kerak.
+
+👤 Mijoz lichkasi
+
+AVTO XABARCHI BOT
 ```
 
-Sarlavha va e’lon matni qalin (bold) ko‘rinishda yuboriladi. Username o‘rniga odamning Telegramdagi ko‘rinadigan ismi (niki) yoziladi; shu ismni bosganda username yoki ID orqali profil ochiladi. Username bo‘lmasa tayyor `InputUser` yoki manba xabariga asoslangan `InputUserFromMessage` mention ishlatiladi: ID keshda yo‘qligi uchun nik havolasi parserda o‘chib ketmaydi. Nik bilan telefon orasida bitta bo‘sh qator bor. Alohida profil/xabar havolasi va guruh nomi qatori chiqmaydi. Telefon profildan, mavjud keshdan yoki e’lon matnidan olinadi; hech qaysisida bo‘lmasa “Berkitilgan” yoziladi. [Telegram telefon maxfiyligi](https://core.telegram.org/type/privacykey) sabab botga berilmagan raqamni username/ID dan hisoblab chiqarib bo‘lmaydi. Yo‘nalish lotin/kirill matndagi tanilgan manzillar va `-dan`, `-ga` yoki strelka orqali mahalliy aniqlanadi; aniqlanmasa bu qator ham chiqmaydi. Yangi tarmoq so‘rovlari qo‘shilmagan. Anonim yuboruvchining shaxsiy profili bo‘lmasa havola chiqmaydi; ism olinmasa “Foydalanuvchi” yoziladi. E’lon matni avvalgidek 1800 UTF-16 birligidan oshsa qisqaradi, topilgan telefon alohida saqlanadi.
+Mijozning niki va “Mijoz lichkasi” bir xil profilga ochiladi; username ham alohida havola sifatida ko‘rsatiladi. Username bo‘lmasa nik va lichka havolasi `InputUser` yoki manba xabariga asoslangan `InputUserFromMessage` orqali ishlaydi. User ID matnda chiqarilmaydi. “AVTO XABARCHI BOT” havolasi `https://t.me/habarchi_super_bot` manziliga ochiladi. Username bo‘lmasa “Mavjud emas”, telefon bo‘lmasa “Berkitilgan” yoziladi. Telefon profildan, mavjud keshdan yoki e’lon matnidan olinadi. [Telegram telefon maxfiyligi](https://core.telegram.org/type/privacykey) sabab botga berilmagan raqamni username/ID dan hisoblab chiqarib bo‘lmaydi. Guruh/yo‘nalish qatori bu dizaynda chiqarilmaydi. Anonim yuboruvchining shaxsiy profili bo‘lmasa profil havolalari chiqmaydi. Matn avvalgidek 1800 UTF-16 birligidan oshsa qisqaradi.
+
+“Ishonch” foydalanuvchi so‘ragan tasodifiy ko‘rsatkich, haqiqiy ishonchlilik bahosi emas: matnda 3 yoki 4 odam/kishi bo‘lsa 30–60%, qolganida 70–100%. Lotin/kirill, `3ta`, `4 ta`, `3 kishi`, `uchta`, `to‘rtta` kabi yozilishlar taniladi. Hisoblash mahalliy regex va bitta tasodifiy son tanlashdan iborat; yangi tarmoq so‘rovi qo‘shilmagan.
 
 ## Tezlik
 
-Telefon raqami nusxa olish uchun `code` formatida emas, oddiy matnda chiqadi. Telefon va yo‘nalish orasida ham bitta bo‘sh qator bor. Matnda yo‘nalish aniqlanmasa yo‘nalish qatori chiqarilmaydi; “Yunsobod/Yunsobot” kabi yozilishlar “Yunusobod” sifatida taniladi.
+Telefon raqami nusxa olish uchun `code` formatida emas, oddiy matnda chiqadi. Bo‘limlar orasida bitta bo‘sh qator bor.
 
 - 558 ta takrorsiz ibora umumiy boshlanishlari birlashtirilgan regex orqali tekshiriladi. Katta/kichik harf, ortiqcha bo‘sh joy, yangi qator va turli apostroflar hisobga olinadi.
 - Xabarda mavjud guruh/profil ma’lumoti yoki LRU kesh ishlatiladi. Kesh to‘lganda faqat eng eski yozuv chiqadi.
