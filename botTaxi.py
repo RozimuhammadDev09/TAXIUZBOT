@@ -681,11 +681,12 @@ def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_auth
         '📞 <b>Telefon:</b> ' + (escape(phone) if phone else 'Berkitilgan'),
         '',
         '📝 <b>Matn:</b>',
+        '',
         '<blockquote>' + escape(shorten(body, MAX_BODY_UNITS)) + '</blockquote>',
     ]
     if profile_url:
         lines.extend(['', f'👤 <a href="{escape(profile_url, quote=True)}">Mijoz lichkasi</a>'])
-    lines.extend(['', '<a href="https://t.me/habarchi_super_bot">👉 AVTO XABARCHI BOT</a>'])
+    lines.extend(['', '<a href="https://t.me/habarchi_super_bot">AVTO XABARCHI BOT</a>'])
     return '\n'.join(lines)
 
 
