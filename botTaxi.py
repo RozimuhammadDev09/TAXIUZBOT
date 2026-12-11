@@ -682,7 +682,7 @@ def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_auth
         '',
         '📝 <b>Matn:</b>',
         '',
-        '<blockquote>' + escape(shorten(body, MAX_BODY_UNITS)) + '</blockquote>',
+        '<b>' + escape(shorten(body, MAX_BODY_UNITS)) + '</b>',
     ]
     if profile_url:
         lines.extend(['', f'👤 <a href="{escape(profile_url, quote=True)}">Mijoz lichkasi</a>'])
