@@ -78,7 +78,7 @@ class FormatTests(unittest.TestCase):
         self.assertIn('tg://user?id=42', formatted)
         self.assertIn('Ali <Valiyev> 🚕', plain)
         self.assertNotIn('https://t.me/c/', formatted)
-        self.assertNotIn('Profilga o‘tish', plain)
+        self.assertIn('Profilga o‘tish', plain)
         self.assertNotIn('Xabarga o‘tish', plain)
         self.assertTrue(entities)
 
@@ -118,8 +118,8 @@ class FormatTests(unittest.TestCase):
 
     def test_contact_rows_have_blank_lines(self):
         plain, _ = html.parse(self.format('odam bor'))
-        self.assertIn('👤 Mijoz: Ali <Valiyev> 🚕\n\n🔗 Username:', plain)
-        self.assertIn('Username: Mavjud emas\n\n📞 Telefon:', plain)
+        self.assertIn('📞 Telefon: Berkitilgan\n\n👤 Mijoz: Ali <Valiyev> 🚕', plain)
+        self.assertNotIn('Username:', plain)
 
     def test_phone_is_plain_text_without_copy_code_formatting(self):
         formatted = self.format('odam bor 91 151 34 16')
@@ -130,7 +130,8 @@ class FormatTests(unittest.TestCase):
 
     def test_phone_and_customer_message_have_blank_line_in_new_layout(self):
         plain, _ = html.parse(self.format('Yangiqorgondan Yunsobotga 1ta odam bor 91 151 34 16'))
-        self.assertIn('📞 Telefon: +998911513416\n\n📝 Matn:', plain)
+        self.assertIn('91 151 34 16</b>\n\n📞 <b>Telefon:</b>', self.format('odam bor 91 151 34 16'))
+        self.assertLess(plain.index('📝 Matn:'), plain.index('📞 Telefon:'))
         self.assertNotIn('╭', plain)
 
     def test_private_basic_group_has_no_fake_message_link(self):
@@ -149,16 +150,16 @@ class FormatTests(unittest.TestCase):
         })
         plain, entities = html.parse(formatted)
         self.assertIn('👤 Mijoz: Ali Valiyev', plain)
-        self.assertIn('Username: @test_user', plain)
-        self.assertNotIn('Profilga o‘tish', plain)
+        self.assertNotIn('Username:', plain)
+        self.assertIn('Profilga o‘tish', plain)
         self.assertIn('https://t.me/test_user', formatted)
         linked_labels = [
             plain.encode('utf-16-le')[entity.offset * 2:(entity.offset + entity.length) * 2].decode('utf-16-le')
             for entity in entities if getattr(entity, 'url', None)
         ]
-        self.assertEqual(linked_labels, ['Ali Valiyev', '@test_user', 'Mijoz lichkasi', 'AVTO XABARCHI BOT'])
+        self.assertEqual(linked_labels, ['Ali Valiyev', 'Profilga o‘tish', 'AVTO XABARCHI BOT'])
         urls = [entity.url for entity in entities if getattr(entity, 'url', None)]
-        self.assertEqual(urls[:3], ['https://t.me/test_user'] * 3)
+        self.assertEqual(urls[:2], ['https://t.me/test_user'] * 2)
         self.assertEqual(urls[-1], 'https://t.me/habarchi_super_bot')
         self.assertNotIn('User ID', plain)
 
@@ -177,7 +178,8 @@ class FormatTests(unittest.TestCase):
             plain.encode('utf-16-le')[entity.offset * 2:(entity.offset + entity.length) * 2].decode('utf-16-le')
             for entity in entities if type(entity).__name__ == 'MessageEntityBlockquote'
         ]
-        self.assertEqual(quote_labels, [text])
+        self.assertEqual(quote_labels, [])
+        self.assertIn(text, bold_labels)
         self.assertNotIn('Mijoz xabari:', plain)
 
     def test_nickname_without_username_links_by_id(self):
@@ -198,7 +200,7 @@ class FormatTests(unittest.TestCase):
         self.assertNotIn('Taxi <guruh>', plain)
         self.assertNotIn('📍', plain)
         with_route, _ = html.parse(self.format('Toshkentdan Rishtonga odam bor'))
-        self.assertIn('Matn:\nToshkentdan Rishtonga odam bor', with_route)
+        self.assertIn('Matn:\n\nToshkentdan Rishtonga odam bor', with_route)
 
     def test_only_active_secondary_username(self):
         user = SimpleNamespace(username=None, usernames=[
@@ -296,6 +298,7 @@ class HandlerTests(unittest.IsolatedAsyncioTestCase):
             patch.object(bot, 'TARGET_ENTITIES', {-10099: 'input_peer'}),
             patch.object(bot, 'DELIVERY_READY', None),
             patch.object(bot, 'FLOW_COUNTS', Counter()),
+            patch.object(bot, 'RICH_SENDER', None),
         ]
         for item in self.patches:
             item.start()
@@ -312,7 +315,7 @@ class HandlerTests(unittest.IsolatedAsyncioTestCase):
         self.client.send_message.assert_awaited_once()
         self.assertEqual(self.client.send_message.call_args.args[0], 'input_peer')
         self.assertIn('Ali Valiyev</a>', self.client.send_message.call_args.args[1])
-        self.assertIn('@test_user', self.client.send_message.call_args.args[1])
+        self.assertNotIn('@test_user', self.client.send_message.call_args.args[1])
 
     async def test_unmatched_private_skipped_and_target_chats_do_no_io(self):
         for values in (
@@ -518,6 +521,7 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(bot, 'TelegramClient', return_value=fake), \
                 patch.object(bot, 'TARGET_ENTITIES', {}), \
                 patch.object(bot, 'METADATA_REQUESTS', {}), \
+                patch.object(bot, 'create_rich_sender', return_value=None), \
                 patch.object(bot, 'warm_up_cache', warm):
             await bot.main()
             self.assertEqual(bot.TARGET_ENTITIES[bot.TARGET_CHAT_IDS[0]], 'ready_peer')
