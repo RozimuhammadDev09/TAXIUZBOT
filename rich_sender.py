@@ -18,13 +18,16 @@ def build_rich_message(body, phone, display_name, profile_url, confidence):
             button['disabled'] = {}
         if style:
             button['style'] = style
-        return {'type': 'buttons', 'buttons': [button], 'align': 'center'}
+        # align berilmasa tugma butun qatorni egallaydi; center esa tor pill qiladi.
+        return {'type': 'buttons', 'buttons': [button]}
 
     return {'blocks': [
         {'type': 'paragraph', 'text': {'type': 'bold', 'text': '✅ Yo‘lovchi xabari'}},
         {'type': 'paragraph', 'text': [
             {'type': 'bold', 'text': '📝 Matn:'}, '\n\n', {'type': 'bold', 'text': body},
         ]},
+        # Oddiy bo'sh matn serverda qisqarishi mumkin; bu belgi bitta bo'sh satrni saqlaydi.
+        {'type': 'paragraph', 'text': '\u2800'},
         # Raqam oddiy matn: tugma ham, copy/code formati ham emas.
         {'type': 'paragraph', 'text': [
             {'type': 'bold', 'text': '📞 Telefon:'}, ' ' + (phone or 'Berkitilgan'),

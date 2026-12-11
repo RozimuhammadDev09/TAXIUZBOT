@@ -35,7 +35,7 @@ class RichLayoutTests(unittest.TestCase):
         self.assertEqual(set(message), {'blocks'})
         blocks = message['blocks']
         self.assertEqual(text_of(blocks[0]['text']), '✅ Yo‘lovchi xabari')
-        self.assertEqual([block['type'] for block in blocks], ['paragraph'] * 3 + ['buttons'] * 4)
+        self.assertEqual([block['type'] for block in blocks], ['paragraph'] * 4 + ['buttons'] * 4)
         buttons = [block['buttons'][0] for block in blocks if block['type'] == 'buttons']
         self.assertEqual(buttons[0]['text'], '👤 Mijoz: Ali <Valiyev> 🚕')
         self.assertEqual(buttons[1]['text'], '💬 Profilga o‘tish')
@@ -45,20 +45,22 @@ class RichLayoutTests(unittest.TestCase):
             self.assertNotIn('Xabarga', button['text'])
             self.assertNotIn('copy_text', button)
         self.assertNotIn('User ID', json.dumps(message))
-        self.assertTrue(all(block['align'] == 'center' for block in blocks if block['type'] == 'buttons'))
+        # center/left/right tor pill qiladi; maydonni tashlab ketish to'liq enli qatorni tanlaydi.
+        self.assertTrue(all('align' not in block for block in blocks if block['type'] == 'buttons'))
 
     def test_phone_is_plain_paragraph_after_bold_body(self):
         blocks = self.message()['blocks']
         self.assertIn('Matn:\n\nToshkentdan Rishtonga 2 kishi bor', text_of(blocks[1]['text']))
         self.assertEqual(blocks[1]['text'][-1]['type'], 'bold')
-        self.assertEqual(text_of(blocks[2]['text']), '📞 Telefon: +998901234567')
-        self.assertNotIn('buttons', blocks[2])
+        self.assertEqual(blocks[2], {'type': 'paragraph', 'text': '\u2800'})
+        self.assertEqual(text_of(blocks[3]['text']), '📞 Telefon: +998901234567')
+        self.assertNotIn('buttons', blocks[3])
 
     def test_both_profile_buttons_use_username_or_numeric_id(self):
         for username, url in (('ali', 'https://t.me/ali'), (None, 'tg://user?id=42')):
             blocks = self.message(username=username)['blocks']
-            self.assertEqual(blocks[3]['buttons'][0]['url'], url)
             self.assertEqual(blocks[4]['buttons'][0]['url'], url)
+            self.assertEqual(blocks[5]['buttons'][0]['url'], url)
 
     def test_confidence_is_last_and_does_not_require_callback_polling(self):
         with patch.object(bot, 'randint', return_value=47) as random_value:
@@ -75,14 +77,14 @@ class RichLayoutTests(unittest.TestCase):
         body = long_message[1]['text'][-1]['text']
         self.assertLessEqual(len(body.encode('utf-16-le')) // 2, bot.MAX_BODY_UNITS)
         self.assertIn('…', body)
-        self.assertIn('+998911513416', text_of(long_message[2]['text']))
+        self.assertIn('+998911513416', text_of(long_message[3]['text']))
 
     def test_unavailable_anonymous_profile_is_disabled_not_invented(self):
         blocks = bot.format_rich_announcement('odam bor', None, 'Admin')['blocks']
-        self.assertEqual(blocks[3]['buttons'][0]['disabled'], {})
         self.assertEqual(blocks[4]['buttons'][0]['disabled'], {})
-        self.assertNotIn('url', blocks[3]['buttons'][0])
-        self.assertIn('Berkitilgan', text_of(blocks[2]['text']))
+        self.assertEqual(blocks[5]['buttons'][0]['disabled'], {})
+        self.assertNotIn('url', blocks[4]['buttons'][0])
+        self.assertIn('Berkitilgan', text_of(blocks[3]['text']))
 
 
 class RichHttpTests(unittest.IsolatedAsyncioTestCase):
