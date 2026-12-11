@@ -2,12 +2,10 @@ import re
 import time
 import asyncio
 import logging
-import os
 from collections import Counter, OrderedDict
 from contextlib import suppress
 from html import escape
 from random import randint
-from rich_sender import RichMessageSender, build_rich_message
 from telethon import TelegramClient, events
 from telethon.extensions import html as telegram_html
 from telethon.tl.types import (
@@ -454,12 +452,6 @@ SKIPPED_CHATS = frozenset(SKIP_CHAT_IDS) | frozenset(TARGET_CHAT_IDS)
 MONITORED_CHAT_IDS = set()
 FLOW_COUNTS = Counter()
 DELIVERY_READY = None
-RICH_SENDER = None
-
-
-def create_rich_sender():
-    token = os.getenv('RICH_BOT_TOKEN', '').strip()
-    return RichMessageSender(token) if token else None
 
 
 def chat_info_from_entity(chat):
@@ -649,7 +641,7 @@ def choose_confidence(text):
     return randint(30, 60) if LARGE_PASSENGER_COUNT_RE.search(text) else randint(70, 100)
 
 
-def announcement_fields(text, sender_info, post_author=None):
+def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_author=None):
     # Asl mazmun va ajratilgan xatboshilar saqlanadi; ortiqcha bo'sh joylar qisqaradi.
     body = '\n'.join(line.strip() for line in text.splitlines()).strip()
     body = re.sub(r'\n{3,}', '\n\n', body)
@@ -663,46 +655,38 @@ def announcement_fields(text, sender_info, post_author=None):
     profile_url = None
     username = sender_info.get('username') if sender_info else None
     if sender_info:
-        owner_display = shorten(sender_info.get('display_name') or 'Foydalanuvchi', 100)
+        owner_display = escape(shorten(sender_info.get('display_name') or 'Foydalanuvchi', 100))
         if username:
             profile_url = f'https://t.me/{username}'
         elif sender_info.get('is_user') and sender_info.get('id'):
             profile_url = f"tg://user?id={sender_info['id']}"
     else:
-        owner_display = shorten(post_author, 64) if post_author else 'Anonim (guruh nomidan)'
-
-    return shorten(body, MAX_BODY_UNITS), phone, owner_display, profile_url
-
-
-def format_rich_announcement(text, sender_info, post_author=None):
-    body, phone, owner_display, profile_url = announcement_fields(text, sender_info, post_author)
-    return build_rich_message(body, phone, owner_display, profile_url, choose_confidence(text))
-
-
-def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_author=None):
-    """Token sozlanmagan holatdagi oddiy HTML ko'rinishi; RichMessage deb ko'rsatilmaydi."""
-    body, phone, owner_display, profile_url = announcement_fields(text, sender_info, post_author)
-    owner_display = escape(owner_display)
+        owner_display = escape(shorten(post_author, 64)) if post_author else 'Anonim (guruh nomidan)'
 
     if profile_url:
         owner_display = f'<a href="{escape(profile_url, quote=True)}">{owner_display}</a>'
+    username_display = (
+        f'<a href="https://t.me/{escape(username, quote=True)}">@{escape(username)}</a>'
+        if username else 'Mavjud emas'
+    )
     lines = [
         '✅ <b>Yo‘lovchi xabari</b>',
         '',
-        '📝 <b>Matn:</b>',
+        f'🎯 <b>Ishonch:</b> {choose_confidence(text)}%',
         '',
-        '<b>' + escape(body) + '</b>',
+        f'👤 <b>Mijoz:</b> {owner_display}',
+        '',
+        f'🔗 <b>Username:</b> {username_display}',
         '',
         '📞 <b>Telefon:</b> ' + (escape(phone) if phone else 'Berkitilgan'),
         '',
-        f'👤 <b>Mijoz:</b> {owner_display}',
+        '📝 <b>Matn:</b>',
+        '',
+        '<b>' + escape(shorten(body, MAX_BODY_UNITS)) + '</b>',
     ]
     if profile_url:
-        lines.extend(['', f'💬 <a href="{escape(profile_url, quote=True)}">Profilga o‘tish</a>'])
-    lines.extend([
-        '', '<a href="https://t.me/habarchi_super_bot">AVTO XABARCHI BOT</a>',
-        '', f'🎯 <b>Ishonch:</b> {choose_confidence(text)}%',
-    ])
+        lines.extend(['', f'👤 <a href="{escape(profile_url, quote=True)}">Mijoz lichkasi</a>'])
+    lines.extend(['', '<a href="https://t.me/habarchi_super_bot">AVTO XABARCHI BOT</a>'])
     return '\n'.join(lines)
 
 
@@ -759,23 +743,17 @@ async def handler(event):
             await DELIVERY_READY.wait()
         if not TARGET_ENTITIES:
             raise RuntimeError('Yuborish manzillari tayyor emas')
-        post_author = getattr(event.message, 'post_author', None)
-        if RICH_SENDER is not None:
-            # Bu dizaynda guruh ma'lumoti kerak emas: metadata so'rovi ham qilinmaydi.
-            sender_info = await get_sender_info(event)
-            rich_message = format_rich_announcement(text, sender_info, post_author)
-            results = await asyncio.gather(*(
-                RICH_SENDER.send(target_id, rich_message) for target_id in TARGET_ENTITIES
-            ), return_exceptions=True)
-        else:
-            chat_info, sender_info = await asyncio.gather(get_chat_info(event), get_sender_info(event))
-            message_text = format_announcement(text, event.chat_id, event.id, chat_info, sender_info, post_author)
-            message_text, formatting = prepare_profile_mention(message_text, sender_info, event)
-            # InputPeer oldindan topilgan: har e'londa manzilni SQLite'dan izlamaydi.
-            results = await asyncio.gather(*(
-                client.send_message(entity, message_text, **formatting, link_preview=False)
-                for entity in TARGET_ENTITIES.values()
-            ), return_exceptions=True)
+        chat_info, sender_info = await asyncio.gather(get_chat_info(event), get_sender_info(event))
+        message_text = format_announcement(
+            text, event.chat_id, event.id, chat_info, sender_info,
+            getattr(event.message, 'post_author', None),
+        )
+        message_text, formatting = prepare_profile_mention(message_text, sender_info, event)
+        # InputPeer oldindan topilgan: har e'londa manzilni SQLite'dan izlamaydi.
+        results = await asyncio.gather(*(
+            client.send_message(entity, message_text, **formatting, link_preview=False)
+            for entity in TARGET_ENTITIES.values()
+        ), return_exceptions=True)
         for target_id, result in zip(TARGET_ENTITIES, results):
             if isinstance(result, Exception):
                 FLOW_COUNTS['errors'] += 1
@@ -839,7 +817,7 @@ async def cache_refresher():
 
 
 async def main():
-    global client, DELIVERY_READY, RICH_SENDER
+    global client, DELIVERY_READY
     client = TelegramClient(
         'taxi_session', api_id, api_hash,
         sequential_updates=False, receive_updates=True, auto_reconnect=True,
@@ -852,18 +830,9 @@ async def main():
     client.add_event_handler(handler, events.NewMessage())
     refresher = None
     try:
-        RICH_SENDER = create_rich_sender()
-        if RICH_SENDER is not None:
-            account = await RICH_SENDER.check_access(TARGET_CHAT_IDS)
-            logger.info('RichMessage yuborish yoqildi: @%s', account.get('username', account['id']))
-        else:
-            logger.warning('RICH_BOT_TOKEN sozlanmagan: oddiy HTML yuboriladi. RichMessage uchun serverga token qo‘ying.')
         await client.start()
         count = None
         for target_id in dict.fromkeys(TARGET_CHAT_IDS):
-            if RICH_SENDER is not None:
-                TARGET_ENTITIES[target_id] = target_id
-                continue
             try:
                 TARGET_ENTITIES[target_id] = await client.get_input_entity(target_id)
             except ValueError:
@@ -890,13 +859,8 @@ async def main():
             task.cancel()
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
-        try:
-            if RICH_SENDER is not None:
-                await RICH_SENDER.aclose()
-        finally:
-            await client.disconnect()
-            DELIVERY_READY = None
-            RICH_SENDER = None
+        await client.disconnect()
+        DELIVERY_READY = None
 
 
 if __name__ == '__main__':
