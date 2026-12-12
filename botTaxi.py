@@ -665,10 +665,6 @@ def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_auth
 
     if profile_url:
         owner_display = f'<a href="{escape(profile_url, quote=True)}">{owner_display}</a>'
-    username_display = (
-        f'<a href="https://t.me/{escape(username, quote=True)}">@{escape(username)}</a>'
-        if username else 'Mavjud emas'
-    )
     lines = [
         '✅ <b>Yo‘lovchi xabari</b>',
         '',
@@ -676,15 +672,20 @@ def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_auth
         '',
         f'👤 <b>Mijoz:</b> {owner_display}',
         '',
-        f'🔗 <b>Username:</b> {username_display}',
-        '',
         '📞 <b>Telefon:</b> ' + (escape(phone) if phone else 'Berkitilgan'),
         '',
         '📝 <b>Matn:</b>',
         '',
         '<b>' + escape(shorten(body, MAX_BODY_UNITS)) + '</b>',
     ]
-    if profile_url:
+    # ID havolasi har bir qabul qiluvchida ochilishini bot tekshira olmaydi.
+    # Telefon va username yo'q bo'lgandagina asl xabarni zaxira aloqa yo'li qilamiz.
+    original_url = None
+    if not phone and not username:
+        original_url = build_message_link(chat_id, chat_info.get('username'), msg_id)
+    if original_url:
+        lines.extend(['', f'📨 <a href="{escape(original_url, quote=True)}">Asl xabarga o‘tish</a>'])
+    elif profile_url:
         lines.extend(['', f'👤 <a href="{escape(profile_url, quote=True)}">Mijoz lichkasi</a>'])
     lines.extend(['', '<a href="https://t.me/habarchi_super_bot">AVTO XABARCHI BOT</a>'])
     return '\n'.join(lines)
