@@ -40,7 +40,8 @@ Mijozning niki va “Mijoz lichkasi” bir xil profilga ochiladi; username ham a
 
 Telefon raqami nusxa olish uchun `code` formatida emas, oddiy matnda chiqadi. Bo‘limlar orasida bitta bo‘sh qator bor.
 
-- 558 ta takrorsiz ibora umumiy boshlanishlari birlashtirilgan regex orqali tekshiriladi. Katta/kichik harf, ortiqcha bo‘sh joy, yangi qator va turli apostroflar hisobga olinadi.
+- 632 ta noyob ibora umumiy boshlanishlari birlashtirilgan regex orqali tekshiriladi. Katta/kichik harf, ortiqcha bo‘sh joy, yangi qator va turli apostroflar hisobga olinadi.
+- Yangi iborani `botTaxi.py` faylidagi tegishli ro‘yxatga qo‘shing. Masalan, yo‘lovchi haqidagi iboralar `KEYWORDS_ODAM_BOR` ro‘yxatida, mashina so‘rovlari `KEYWORDS_MASHINA` ro‘yxatida. Har bir ro‘yxatda lotin, kirill va aralash yozuvlar alohida guruhlangan.
 - Xabarda mavjud guruh/profil ma’lumoti yoki LRU kesh ishlatiladi. Kesh to‘lganda faqat eng eski yozuv chiqadi.
 - Bir xil profil uchun parallel so‘rovlar birlashtiriladi. Yetishmagan metadata uchun kutish `METADATA_TIMEOUT = 0.35` soniya bilan chegaralangan. Shu vaqtda javob kelmasa ism/profil telefoni chiqmasligi mumkin; matndagi telefon va nik qatoridagi profil ID havolasi saqlanadi.
 - Yuborish manzillari boshida `InputPeer` sifatida tayyorlanadi. Mos kelmagan xabarlar metadata so‘ramaydi. Mos e’lonlar va turli manzillarga yuborish parallel bajariladi.

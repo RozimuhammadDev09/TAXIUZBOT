@@ -37,266 +37,244 @@ TARGET_CHAT_IDS = [
 ]
 
 # =================== KALIT SO'ZLAR (LOTIN + KIRILL) ===================
-# Har bir kategoriya ostida avval qo'lda yozilgan so'zlar, keyin esa
-# ularning lotin->kirill (o'zbekcha-kirill) avtomatik yozilishi keladi.
+# Iboralarni kichik harflarda, bitta bo'shliq bilan yozing.
+# Filtr katta harflar, ortiqcha bo'shliqlar va turli apostroflarni o'zi hisobga oladi.
+# Aralash yozuvdagi iboralar lotin va kirill harflari birga ishlatilgan xabarlar uchun.
 
-# --- ODAM / KISHI / QIZ / AYOL BOR ---
-KEYWORDS_BASE_ODAM_BOR = [
-    '2 kishi bor', '3 kishi bor', '4 kishi bor',
-    '1 kishi bor', '1 kishi bor edi', '1 kishi bor ekan', '1 kishi ekan', '1 ta qiz bola bor',
-    '1 ta qiz bor', '1 киши бор', '1 та қиз бола бор', '1 та қиз бор',
-    '1kishi ayol kishili mashina kerak', '1kishi bor', '1kishi ekan', '1odam bor', '1ta odam bor',
-    '1ta qiz bola bor', '1ta qiz bor', '1киши аёл кишили машина керак', '1та одам бор',
-    '2 kishi bor edi', '2 kishi bor ekan', '2 kishi ekan', '2 kishimiz', '2 киши бор',
+# Yo'lovchilar, odam soni va joy so'rovlari
+KEYWORDS_ODAM_BOR = [
+    # Lotin
+    '1 kishi bor', '1 kishi bor edi', '1 kishi bor ekan', '1 kishi ekan',
+    '1 kishi hozirga ekan', '1 kiwi bor edi', '1 kiwi bor ekan', '1 ta kamlarga',
+    '1 ta qiz bola bor', '1 ta qiz bor', '1kishi bor', '1kishi ekan', '1kishi xozirga ekan',
+    '1odam bor', '1ta kamla', '1ta kamlarga', '1ta odam bor', '1ta odam hozirga bor',
+    '1ta qiz bola bor', '1ta qiz bor', '2 kishi bor', '2 kishi bor edi', '2 kishi bor ekan',
+    '2 kishi ekan', '2 kishimiz', '2 kiwi bor edi', '2 kiwi bor ekan', '2 kiwimiz',
     '2-kishi bor', '2-ta ayolkishi bor', '2-ta kishi bor', '2-ta odam bor', '2kishi bor',
-    '2kishi ekan', '2kishimiz', '2ta ayol bor', '2ta odam bor', '2та аёл бор', '2та одам бор',
-    '3 kishi bor edi', '3 kishi bor ekan', '3 kishi ekan', '3 kishimiz', '3 киши бор',
-    '3-kishi bor', '3-ta ayolkishi bor', '3-ta kishi bor', '3-ta odam bor', '3kishi bor',
-    '3kishi ekan', '3kishimiz', '3ta odam bor', '3та одам бор', '4 kishi bor edi',
-    '4 kishi bor ekan', '4 kishimiz', '4 odam bor', '4 киши бор', '4 одам бор', '4-kishi bor',
-    '4-ta ayolkishi bor', '4-ta kishi bor', '4-ta odam bor', '4kishi bor', '4kishi ekan',
-    '4kishimiz', '4ta odam bor', '4та одам бор', 'amirsoydan 1kishi',
-    'ayol kishi bor mashina sorashyabdi', 'ayollar bor mashina kerak', 'ayollar bor moshina kerak',
-    'bagdodan 1kishi bor', 'bir qiz bir bola bor', 'bitta odam bor', "bog'doddan 2kishi",
-    'Chirchiqdan 1 kishi', 'chirchiqdan 1kishi', 'ertagaga qoqonga 1kishi', "farg'onaga 1kishi",
+    '2kishi ekan', '2kishimiz', '2kiwimiz', '2ta ayol bor', '2ta odam bor', '3 kishi bor',
+    '3 kishi bor edi', '3 kishi bor ekan', '3 kishi ekan', '3 kishimiz', '3 kiwi bor edi',
+    '3 kiwi bor ekan', '3 kiwimiz', '3-kishi bor', '3-ta ayolkishi bor', '3-ta kishi bor',
+    '3-ta odam bor', '3kishi bor', '3kishi ekan', '3kishimiz', '3kiwimiz', '3ta odam bor',
+    '4 kishi bor', '4 kishi bor edi', '4 kishi bor ekan', '4 kishimiz', '4 kiwi bor edi',
+    '4 kiwi bor ekan', '4 kiwimiz', '4 odam bor', '4-kishi bor', '4-ta ayolkishi bor',
+    '4-ta kishi bor', '4-ta odam bor', '4kishi bor', '4kishi ekan', '4kishimiz', '4kiwimiz',
+    '4ta odam bor', 'amirsoydan 1kishi', 'andijondan 2kishi bor', 'andijondan 3kishi bor',
+    'andijondan 4kishi bor', 'andijondan 5kishi bor', 'andijondan qoqonga 1 kishi bor',
+    'andijondan qoqonga 2 kishi bor', 'andijondan qoqonga 3 kishi bor',
+    'andijondan qoqonga 4 kishi bor', 'andijondan qoqonga 5 kishi bor',
+    'andijondan qoqonga odam bor', 'andijondan yaypanga 1 kishi bor',
+    'andijondan yaypanga 2 kishi bor', 'andijondan yaypanga 3 kishi bor',
+    'andijondan yaypanga odam bor', 'ayol kishi bolsin', "ayol kishisi bo'lsin",
+    "ayollar bo'lsin", 'ayollar bolsin', 'bagdodan 1kishi bor', 'bir kishi hozirga ekan',
+    'bir qiz bir bola bor', 'bita odam bor', 'bitta kamlarga', 'bitta odam bor',
+    "bog'doddan 2kishi", 'bogdodga odam bor', 'buvaydadan odam bor', 'buvaydaga odam bor',
+    'chimyondan toshkentga 1 ta odam bor', 'chirchiqdan 1 ayol bor', 'chirchiqdan 1 kishi',
+    'chirchiqdan 1kishi', 'chirchiqdan 1ta ayol bor', 'chirchiqdan bir ayol bor',
+    'chirchiqdan uchkoprikka ayol bor', 'ertagaga qoqonga 1kishi', "farg'onaga 1kishi",
     "farg'onaga 2kishi", "farg'onaga 3kishi", "farg'onaga 4kishi", 'fargonadan 1kishi',
-    'fargonaga 2kishi', 'fargonaga odam bor', "g'azalkantdan 2 kishi", "g'azalkentdan 1kishi",
-    'gazalkentdan 1kishi', 'gazalkentdan 2kishi', 'ikkita odam bor', 'kampilek odam bor',
+    'fargonaga 2 kishi', 'fargonaga 2kishi', 'fargonaga odam bor', "g'azalkantdan 2 kishi",
+    "g'azalkentdan 1kishi", 'gazalkentdan 1kishi', 'gazalkentdan 2kishi',
+    'hozirga 1 kishi bor ekan', 'hozirga bir odam bor', 'ikkita odam bor', 'kampilek odam bor',
     'katta yoshli ayol bor', 'kompilek odam bor', 'komplek odam bor', 'komplekt odam bor',
+    'maksim gorkiydan 1 kishi bor', 'maksim gorkiydan odam bor',
     "o'zimizdan 1kishi", 'odam bor', 'odam bor 1', 'odam bor 2', 'odam bor 3', 'odam bor 4',
-    'odam bor edi', 'odam bor ekan', 'odam borakan', 'odam.bor', 'odambor', 'ozimizdan 1kishi',
-    'ozimizdan 2 kishi', 'Qibraydan 1 kishi', 'qiz bola bor', 'qoqondan odam bor',
-    'qoqonga 1kishi', 'qoqonga odam bor', 'rishtonga 1kishi', 'rishtonga 1kishi bor',
-    'rishtonga 2kishi', 'rishtonga 3kishi', 'rishtonga 4kishi', 'rishtonga bir kishi',
-    'rishtonga odam bor', 'tashkentdan rishtonga odam bor', "to'rtta odam bor", 'tortta odam bor',
-    'toshkenda odam bor', "toshkendan bog'dodga odam bor", "toshkendan farg'onaga odam bor",
-    'Toshkenga 1kishi', 'toshkenga 1kishi bor', 'toshkentdan 1 kishi bering degan',
-    'toshkentdan 1 kishi bering deganga', 'toshkentdan 2 kishi bering degan',
-    'toshkentdan 2 kishi bering deganga', 'toshkentdan 3 kishi bering degan',
-    'toshkentdan 3 kishi bering deganga', 'toshkentdan 4 kishi bering degan',
-    'toshkentdan 4 kishi bering deganga', 'toshkentdan bagdodga odam bor', 'toshkentdan bir kishi',
-    'Toshkentdan Rishtonga 1odam bor', 'toshkentga 1kishi', 'toshkentga 1kishi bor',
-    'Toshkentga 1ta odam bor', 'toshkentga 2kishi', 'toshkentga 3kishi', 'toshkentga 4kishi',
-    'toshkentga odam bor', 'toshketga 1kishi', 'towga 1kishi', 'towga 2kishi', 'towga 3kishi',
-    'towga 4kishi', 'uchkoprikda 1kishi', 'uchkoprikdan 1kishi', 'uchta odam bor',
-    'yangiqorgondan 1kishi', 'Yangiyuldan 1 kishi', 'Zangiotadan 1 kishi', 'амирсойдан 1киши',
-    'аёл киши бор машина сўрашяпти', 'аёллар бор машина керак', 'бағдодан 1киши бор',
-    'бир қиз бир бола бор', 'битта одам бор', 'боғдоддан 2киши', 'газалкентдан 1киши',
-    'газалкентдан 2киши', 'зангиотадан 1 киши', 'иккита одам бор', 'кампилек одам бор',
-    'катта ёшли аёл бор', 'компилек одам бор', 'компилект odam бор', 'комплек одам бор',
-    'комплект одам бор', 'одам бор', 'одам бор 1', 'одам бор 2', 'одам бор 3', 'одам бор 4',
-    'одам бор эди', 'одам бор экан', 'озимиздан 1киши', 'озимиздан 2 киши', 'риштонга 1 киши',
-    'риштонга одам бор', 'ташкентдан риштонга одам бор', 'тошкентга 1 киши', 'тошкентга одам бор',
-    'тошкентдан бағдодга одам бор', 'тошкентдан боғдодга одам бор',
-    'тошкентдан фарғонага одам бор', 'тўрта одам бор', 'тўртта одам бор', 'учкўприкда 1киши',
-    'учкўприкдан 1киши', 'учта одам бор', 'фарғонага 1 киши', 'фарғонага 2киши',
-    'фарғонага одам бор', 'фарғонадан 1киши', 'чирчиқдан 1 киши', 'чирчиқдан 1киши',
-    'эртагага қўқонга 1киши', 'янгийўлдан 1 киши', 'янгиқўрғондан 1киши', 'ўзимиздан 1киши',
-    'ғазалкентдан 1киши', 'ғазалкентдан 2 киши', 'қибрайдан 1 киши', 'қиз бола бор',
-    'қўқонга 1киши', 'қўқонга одам бор', 'қўқондан одам бор', "Bitta odam Bor",
-    "rishtonda bitaa odam", "Rishton dan Toshga 1ta odam bor", "pochta bor ekan", "pochta borekan",
-    "pochta borakan", "bochta bor edi", "oldi mestaga odam bor", "bogdodga odam bor",
-    "buvaydaga odam bor", "buvaydadan odam bor", "fargonaga 2 kishi", "toshkentdan pustoy mashina kerak",
-    "toshdan 2 kishimiz", "rishtonga 3 ta odam bor", "ayollari bor mashina kerak",
-    "ayol kishisi bor mashina bormi", "oldi bo'sh mashina kerak", "orqa salonga odam bor",
-    "hozirga yurib turgan mashina kerak", "hozirga yuradigan moshina bormi",
-    "andijonga kim oladi", "andijondan kim oladi", "andijonga kim yuryabdi", "andijondan kim yuryabdi",
-    "qoqonga odam bor", "qoqonga 1 kishi bor", "qoqonga 2 kishi bor", "qoqonga 3 kishi bor",
-    "andijondan qoqonga odam bor", "andijondan qoqonga 1 kishi bor", "andijondan qoqonga 2 kishi bor",
-    "andijondan qoqonga 3 kishi bor", "andijondan qoqonga 4 kishi bor", "andijondan qoqonga 5 kishi bor",
-    "andijondan pochta bor", "andijondan pochta bormi", "andijondan pochta kerak", "andijondan pochta ketadi",
-    "andijondan qoqonga pochta bor", "andijondan qoqonga pochta bormi", "andijondan qoqonga pochta kerak",
-    "andijondan qoqonga pochta ketadi", "andijondan qoqonga 1ta pochta bor", "andijondan qoqonga 2ta pochta bor",
-    "andijondan 2kishi bor", "andijondan 3kishi bor", "andijondan 4kishi bor", "andijondan 5kishi bor",
-    "qoqonga 2 kishi bor ekan", "qoqonga 3 kishi bor ekan", "qoqonga 4 kishi bor ekan", "qoqonga 5 kishi bor ekan",
-    "qoqonga moshina kk", "qoqonga moshina kerak", "qoqonga moshina bormi", "qoqonga moshina bor", "qoqonga moshina topaman",
-    "quqonga moshin kk", "quqonga moshina kerak", "quqonga moshina bormi", "quqonga moshina bor", "quqonga moshina topaman",
-    "qoqonga 1 kishi bor ekan", "qoqonga 2 kishi bor ekan", "qoqonga 3 kishi bor ekan", "qoqonga 4 kishi bor ekan",
-    "qoqonga 5 kishi bor ekan", "qoqonga 6 kishi bor ekan", "qoqonga 7 kishi bor ekan", "qoqonga 8 kishi bor ekan",
-    "andijondan yaypanga odam bor", "andijondan yaypanga 1 kishi bor", "andijondan yaypanga 2 kishi bor", "andijondan yaypanga 3 kishi bor",
+    'odam bor edi', 'odam bor ekan', 'odam borakan', 'odam.bor', 'odambor',
+    'oldi mestaga odam bor', 'orqa salonga odam bor', 'ozimizdan 1kishi', 'ozimizdan 2 kishi',
+    'qibraydan 1 kishi', 'qiz bola bor', 'qoqondan odam bor', 'qoqonga 1 kishi bor',
+    'qoqonga 1 kishi bor ekan', 'qoqonga 1kishi', 'qoqonga 2 kishi bor',
+    'qoqonga 2 kishi bor ekan', 'qoqonga 3 kishi bor', 'qoqonga 3 kishi bor ekan',
+    'qoqonga 4 kishi bor ekan', 'qoqonga 5 kishi bor ekan', 'qoqonga 6 kishi bor ekan',
+    'qoqonga 7 kishi bor ekan', 'qoqonga 8 kishi bor ekan', 'qoqonga odam bor',
+    'rishotondan 1kiwi', 'rishotondan 1kiwi bor', 'rishton dan toshga 1ta odam bor',
+    'rishtonda bitaa odam', 'rishtonga 1kishi', 'rishtonga 1kishi bor', 'rishtonga 2kishi',
+    'rishtonga 2kishi bor ekan', 'rishtonga 3 ta odam bor', 'rishtonga 3kishi',
+    'rishtonga 4kishi', 'rishtonga bir kishi', 'rishtonga odam bor',
+    'rishtoni uyratiga bita odam bor', 'tashkentdan rishtonga odam bor', "to'rtta odam bor",
+    'tortta odam bor', 'toshdan 2 kishimiz', 'toshkenda odam bor',
+    "toshkendan bog'dodga odam bor", "toshkendan farg'onaga odam bor", 'toshkenga 1kishi',
+    'toshkenga 1kishi bor', 'toshkentdan 1 kishi bering degan',
+    'toshkentdan 1 kishi bering deganga', 'toshkentdan 1 kiwi bering degan',
+    'toshkentdan 1 kiwi bering deganga', 'toshkentdan 2 kishi bering degan',
+    'toshkentdan 2 kishi bering deganga', 'toshkentdan 2 kiwi bering deganga',
+    'toshkentdan 3 kishi bering degan', 'toshkentdan 3 kishi bering deganga',
+    'toshkentdan 3 kiwi bering deganga', 'toshkentdan 4 kishi bering degan',
+    'toshkentdan 4 kishi bering deganga', 'toshkentdan 4 kiwi bering deganga',
+    'toshkentdan bagdodga odam bor', 'toshkentdan bir kishi', 'toshkentdan rishtonga 1odam bor',
+    'toshkentga 1kishi', 'toshkentga 1kishi bor', 'toshkentga 1ta odam bor',
+    'toshkentga 2kishi', 'toshkentga 3kishi', 'toshkentga 4kishi', 'toshkentga odam bor',
+    'toshketga 1kishi', 'towga 1kishi', 'towga 2kishi', 'towga 3kishi', 'towga 4kishi',
+    'uchkoprikda 1kishi', 'uchkoprikdan 1kishi', 'uchta odam bor', 'yangiqorgondan 1kishi',
+    'yangiyuldan 1 kishi', 'zangiotadan 1 kishi',
+
+    # Kirill
+    '1 киши бор', '1 киши бор еди', '1 киши бор екан', '1 киши екан', '1 киши ҳозирга экан',
+    '1 та камларга', '1 та қиз бола бор', '1 та қиз бор', '1киши бор', '1киши екан',
+    '1киши хозирга экан', '1одам бор', '1та камла', '1та камларга', '1та одам бор',
+    '1та одам ҳозирга бор', '1та қиз бола бор', '1та қиз бор', '2 киши бор', '2 киши бор еди',
+    '2 киши бор екан', '2 киши екан', '2 кишимиз', '2-киши бор', '2-та аёлкиши бор',
+    '2-та киши бор', '2-та одам бор', '2киши бор', '2киши екан', '2кишимиз', '2та аёл бор',
+    '2та одам бор', '3 киши бор', '3 киши бор еди', '3 киши бор екан', '3 киши екан',
+    '3 кишимиз', '3-киши бор', '3-та аёлкиши бор', '3-та киши бор', '3-та одам бор',
+    '3киши бор', '3киши екан', '3кишимиз', '3та одам бор', '4 киши бор', '4 киши бор еди',
+    '4 киши бор екан', '4 кишимиз', '4 одам бор', '4-киши бор', '4-та аёлкиши бор',
+    '4-та киши бор', '4-та одам бор', '4киши бор', '4киши екан', '4кишимиз', '4та одам бор',
+    'амирсойдан 1киши', 'аёл киши болсин', 'аёл кишиси бўлсин', 'аёллар болсин',
+    'аёллар бўлсин', 'багдодан 1киши бор', 'бағдодан 1киши бор', 'бир киши ҳозирга экан',
+    'бир қиз бир бола бор', 'битта камларга', 'битта одам бор', 'боғдоддан 2киши',
+    'газалкентдан 1киши', 'газалкентдан 2киши', 'ертагага қоқонга 1киши', 'зангиотадан 1 киши',
+    'иккита одам бор', 'кампилек одам бор', 'катта ёшли аёл бор', 'компилек одам бор',
+    'компилект одам бор', 'комплек одам бор', 'комплект одам бор',
+    'максим горкийдан 1 киши бор', 'максим горкийдан одам бор', 'одам бор', 'одам бор 1',
+    'одам бор 2', 'одам бор 3', 'одам бор 4', 'одам бор еди', 'одам бор екан', 'одам бор эди',
+    'одам бор экан', 'одам боракан', 'одам.бор', 'одамбор', 'озимиздан 1киши',
+    'озимиздан 2 киши', 'риштонга 1 киши', 'риштонга 1киши', 'риштонга 1киши бор',
+    'риштонга 2киши', 'риштонга 3киши', 'риштонга 4киши', 'риштонга бир киши',
+    'риштонга одам бор', 'ташкентдан риштонга одам бор', "то'ртта одам бор", 'тортта одам бор',
+    'тошкенга 1киши', 'тошкенга 1киши бор', 'тошкенда одам бор', 'тошкендан боғдодга одам бор',
+    'тошкендан фарғонага одам бор', 'тошкентга 1 киши', 'тошкентга 1киши',
+    'тошкентга 1киши бор', 'тошкентга 1та одам бор', 'тошкентга 2киши', 'тошкентга 3киши',
+    'тошкентга 4киши', 'тошкентга одам бор', 'тошкентдан 1 киши беринг деган',
+    'тошкентдан 1 киши беринг деганга', 'тошкентдан 2 киши беринг деган',
+    'тошкентдан 2 киши беринг деганга', 'тошкентдан 3 киши беринг деган',
+    'тошкентдан 3 киши беринг деганга', 'тошкентдан 4 киши беринг деган',
+    'тошкентдан 4 киши беринг деганга', 'тошкентдан багдодга одам бор',
+    'тошкентдан бағдодга одам бор', 'тошкентдан бир киши', 'тошкентдан боғдодга одам бор',
+    'тошкентдан риштонга 1одам бор', 'тошкентдан фарғонага одам бор', 'тошкетга 1киши',
+    'тўрта одам бор', 'тўртта одам бор', 'учкоприкда 1киши', 'учкоприкдан 1киши',
+    'учкўприкда 1киши',
+    'учкўприкдан 1киши', 'учта одам бор', 'фаргонага 2киши', 'фаргонага одам бор',
+    'фаргонадан 1киши', 'фарғонага 1 киши', 'фарғонага 1киши', 'фарғонага 2киши',
+    'фарғонага 3киши', 'фарғонага 4киши', 'фарғонага одам бор', 'фарғонадан 1киши',
+    'чирчиқдан 1 аёл бор', 'чирчиқдан 1 киши', 'чирчиқдан 1киши', 'чирчиқдан 1та аёл бор',
+    'чирчиқдан бир аёл бор', 'чирчиқдан учкоприкка аёл бор', 'эртагага қўқонга 1киши',
+    'янгийўлдан 1 киши', 'янгиюлдан 1 киши', 'янгиқоргондан 1киши', 'янгиқўрғондан 1киши',
+    'ўзимиздан 1киши', 'ғазалкантдан 2 киши', 'ғазалкентдан 1киши', 'ғазалкентдан 2 киши',
+    'қибрайдан 1 киши', 'қиз бола бор', 'қоқонга 1киши', 'қоқонга одам бор',
+    'қоқондан одам бор', 'қўқонга 1киши', 'қўқонга одам бор', 'қўқондан одам бор',
+    'ҳозирга 1 киши бор экан', 'ҳозирга бир одам бор',
+
+    # Aralash yozuv
+    '1 киwи бор еди', '1 киwи бор екан', '2 киwи бор еди', '2 киwи бор екан', '2 киwимиз',
+    '2киwимиз', '3 киwи бор еди', '3 киwи бор екан', '3 киwимиз', '3киwимиз', '4 киwи бор еди',
+    '4 киwи бор екан', '4 киwимиз', '4киwимиз', 'towга 1киши', 'towга 2киши', 'towга 3киши',
+    'towга 4киши', 'компилект odam бор', 'ришотондан 1киwи', 'ришотондан 1киwи бор',
+    'тоwга 1киши', 'тоwга 2киши', 'тоwга 3киши', 'тоwга 4киши',
+    'тошкентдан 1 киwи беринг деган', 'тошкентдан 1 киwи беринг деганга',
+    'тошкентдан 2 киwи беринг деганга', 'тошкентдан 3 киwи беринг деганга',
+    'тошкентдан 4 киwи беринг деганга',
 ]
 
-# --- MASHINA / MOSHINA KERAK ---
-KEYWORDS_BASE_MASHINA_KERAK = [
-    'bagajli mashina kerak', 'bosh mashina bormi', 'bosh mashina kerak', 'jentra kerak',
+# Mashina, haydovchi va bagaj
+KEYWORDS_MASHINA = [
+    # Lotin
+    '1kishi ayol kishili mashina kerak', 'assalomu alaykum shopir kk',
+    'ayol kishi bor mashina sorashyabdi', 'ayol kishisi bor mashina bormi',
+    'ayoli bor mashina kerak', 'ayollar bor mashina bormi', 'ayollar bor mashina kerak',
+    'ayollar bor moshina kerak', 'ayollari bor mashina kerak', 'bagajli mashina kerak',
+    'bosh mashina bormi', 'bosh mashina kerak', 'boshi bormi',
+    "farg'onaga toshkentdan moshina kerak", "farg'onaga toshkenttan moshina kk",
+    'hozirga yuradigan moshina bormi', 'hozirga yurib turgan mashina kerak', 'jentra kerak',
     'kobalt kerak', 'mashina izlayapman', 'mashina kera', 'mashina keraa', 'mashina kerak',
     'mashina kerak edi', 'mashina kere', 'mashina kerek', 'mashina topaman', 'moshina kerak',
-    'pustoy mashina kerak', 'yengil mashina kerak', 'багажли машина керак', 'бош машина борми',
-    'бош машина керак', 'джентра керак', 'енгил машина керак', 'машина бор', 'машина излаяпман',
-    'машина керeк', 'машина керак', 'машина кере', 'мошина керак', 'пустой машина керак',
+    'moshina kere', "oldi bo'sh mashina kerak", 'pustoy mashina kerak', 'qoqonga moshina bor',
+    'qoqonga moshina bormi', 'qoqonga moshina kerak', 'qoqonga moshina kk',
+    'qoqonga moshina topaman', 'quqonga moshin kk', 'quqonga moshina bor',
+    'quqonga moshina bormi', 'quqonga moshina kerak', 'quqonga moshina topaman', 'shopir kerak',
+    'srochni yuradigan taxi kerak', 'tom bagaj kerak', "toshkentdan farg'onaga mashina kerak",
+    "toshkentdan farg'onaga mashina kerek", 'toshkentdan fargonaga moshina kere',
+    'toshkentdan pustoy mashina kerak', 'yengil mashina kerak', 'yetboradigan mashina bormi',
+
+    # Kirill
+    '1киши аёл кишили машина керак', 'акалар срочно тошкенга мошина кере тел кворилар!!!',
+    'аёл киши бор машина сорашябди', 'аёл киши бор машина сўрашяпти', 'аёли бор машина керак',
+    'аёллар бор машина борми', 'аёллар бор машина керак', 'аёллар бор мошина керак',
+    'багажли машина керак', 'бош машина борми', 'бош машина керак', 'боши борми',
+    'джентра керак', 'енгил машина керак', 'жентра керак', 'йенгил машина керак',
+    'кобалт керак', 'кобальт керак', 'машина бор', 'машина излаяпман', 'машина кера',
+    'машина кераа', 'машина керак', 'машина керак еди', 'машина кере', 'машина керек',
+    'машина топаман', 'мошина керак', 'мошина кере', 'пустой машина керак',
+    'срочни юрадиган такси керак', 'срочни юрадиган тахи керак',
+    'тошкентдан фаргонага мошина кере', 'тошкентдан фарғонага машина керак',
+    'тошкентдан фарғонага машина керек', 'фарғонага тошкентдан мошина керак',
+    'фарғонага тошкенттан мошина кк', 'шопир керак',
+
+    # Aralash yozuv
+    'машina кераа', 'машина керeк',
 ]
 
-# --- POCHTA / DOSTAVKA ---
-KEYWORDS_BASE_POCHTA_DOSTAVKA = [
-    'dastafka', 'dastafka bor', 'dastavka bor', 'dostavka bor', 'pochta bor', 'pochta bormi',
-    'pochta kerak', 'pochta ketadi', 'pochta olib ketadi', 'даставка бор', 'доставка бор',
-    'почта бор', 'почта керак', 'почта кетади', 'почта олиб кет', 'почта олиб кетади', 'пошта бор',
-    'риштонга почта бор', 'риштондан почта бор', 'тошкентга почта бор', 'тошкентдан почта бор',
+# Pochta, yuk va dostavka
+KEYWORDS_POCHTA = [
+    # Lotin
+    'andijondan pochta bor', 'andijondan pochta bormi', 'andijondan pochta kerak',
+    'andijondan pochta ketadi', 'andijondan qoqonga 1ta pochta bor',
+    'andijondan qoqonga 2ta pochta bor', 'andijondan qoqonga pochta bor',
+    'andijondan qoqonga pochta bormi', 'andijondan qoqonga pochta kerak',
+    'andijondan qoqonga pochta ketadi', 'bagajga yuk bor', 'bochta bor edi', 'dastafka',
+    'dastafka bor', 'dastavka bor', 'dostavka bor', "farg'ona pochta bor", 'pochta bor',
+    'pochta bor ekan', 'pochta borakan', 'pochta borekan', 'pochta bormi', 'pochta kerak',
+    'pochta ketadi', 'pochta olib ketadi', 'poshta bor', 'yuk bor',
+
+    # Kirill
+    'багажга юк бор', 'даставка бор', 'дастафка', 'дастафка бор', 'доставка бор', 'почта бор',
+    'почта борми', 'почта керак', 'почта кетади', 'почта олиб кет', 'почта олиб кетади',
+    'пошта бор', 'пучта бор', 'риштонга почта бор', 'риштондан почта бор',
+    'тошкентга почта бор', 'тошкентдан почта бор', 'юк бор',
+
+    # Aralash yozuv
+    'доставкa бор', 'доставкa керак',
 ]
 
-# --- KETADI / KETMOQCHI ---
-KEYWORDS_BASE_KETADI_BOSHQA = [
-    'bagdodga ketishi kerak', 'ketadi', 'ketishi kerak', 'ketvotti', 'toshkentga ketaman',
-    'бағдодга кетиши керак', 'кетади', 'кетвотти', 'кетиши керак', 'тошкентга кетаман',
-]
+# Ketish va qatnov so'rovlari
+KEYWORDS_KETISH = [
+    # Lotin
+    'andijondan kim oladi', 'andijondan kim yuryabdi', 'andijonga kim oladi',
+    'andijonga kim yuryabdi', 'bagdodga ketishi kerak', 'fargonaga kim yuryabdi', 'ketadi',
+    'ketishi kerak', 'ketvotti', 'kim oladi', 'kim yurapti akalar', 'kim yuryabdi',
+    "o'zimizdan kim bor", 'ozimizdan kim bor', 'srochni kim yuryabdi', 'toshkentga ketaman',
+    'yuradiganla bormi', 'yuradiganlar bormi', 'yurayotganla bomi',
+    'yurayotganla bormi', 'yurayotganlar bomi', 'yurayotganlar bormi', 'yurediganla bormi',
+    'yurediganlar bomi', 'yurediganlar bormi',
 
-# --- BOSHQA KALIT SO'ZLAR ---
-KEYWORDS_BASE_BOSHQA = [
-    '1 kiwi bor edi', '1 kiwi bor ekan', '1 ta kamlarga', '1ta kamla', '1ta kamlarga',
-    '2 kiwi bor edi', '2 kiwi bor ekan', '2 kiwimiz', '2kiwimiz', '3 kiwi bor edi',
-    '3 kiwi bor ekan', '3 kiwimiz', '3kiwimiz', '4 kiwi bor edi', '4 kiwi bor ekan', '4 kiwimiz',
-    '4kiwimiz', 'bagajga yuk bor', "birinchi so'raganga", 'bitta kamlarga', 'boshi bormi',
-    'fargonaga kim yuryabdi', 'kim yurapti akalar', 'kim yuryabdi', "o'zimizdan kim bor",
-    'ozimizdan kim bor', 'poshta  bor', 'Rishotondan 1kiwi', 'rishotondan 1kiwi bor',
-    'shopir kerak', 'srochni kim yuryabdi', 'srochni yuradigan taxi kerak',
-    'toshkentdan 1 kiwi bering degan', 'toshkentdan 1 kiwi bering deganga',
-    'toshkentdan 2 kiwi bering deganga', 'toshkentdan 3 kiwi bering deganga',
-    'toshkentdan 4 kiwi bering deganga', 'yuk bor', 'yuradiganla bormi', 'yuradiganlar bormi',
-    'yurayotganla bomi', 'yurayotganla bormi', 'yurayotganlar bomi', 'yurayotganlar bormi',
-    'yurediganla bormi', 'yurediganlar bomi', 'yurediganlar bormi', 'доставкa бор',
-    'доставкa керак', 'кетвотди', 'кетишади', 'кетяпт', 'ким юрапти акалар', 'ким юряпти',
-    'кобальт керак', 'машina кераа', 'озимиздан ким бор', 'срочни юрадиган такси керак',
-    'фарғонага ким юряпти', 'шопир керак', 'юрадиганла борми', 'юрадиганлар борми',
+    # Kirill
+    'багдодга кетиши керак', 'бағдодга кетиши керак', 'кетади', 'кетвотди', 'кетвотти',
+    'кетишади', 'кетиши керак', 'кетяпт', 'ким юрапти акалар', 'ким юрябди', 'ким юряпти',
+    'озимиздан ким бор', 'срочни ким юрябди', 'тошкентга кетаман',
+    'фаргонага ким юрябди', 'фарғонага ким юряпти', 'юрадиганла борми', 'юрадиганлар борми',
     'юраётганла боми', 'юраётганла борми', 'юраётганлар боми', 'юраётганлар борми',
-    'юредигaнла борми', 'юредигaнлар боми', 'юредигaнлар борми', 'ўзимиздан ким бор',
+    'юредиганла борми', 'юредиганлар боми', 'юредиганлар борми', 'ўзимиздан ким бор',
+
+    # Aralash yozuv
+    'юредигaнла борми', 'юредигaнлар боми', 'юредигaнлар борми',
 ]
 
-KEYWORDS_BASE = (
-    KEYWORDS_BASE_ODAM_BOR +
-    KEYWORDS_BASE_MASHINA_KERAK +
-    KEYWORDS_BASE_POCHTA_DOSTAVKA +
-    KEYWORDS_BASE_KETADI_BOSHQA +
-    KEYWORDS_BASE_BOSHQA
-)
-# Quyidagilar - yuqoridagi lotincha so'zlarning kirillcha (o'zbek-kirill)
-# ko'rinishi, avtomatik harf-ma-harf o'giril(transliteratsiya qilin)gan va
-# faqat mavjud bo'lmagan (hali ro'yxatda yo'q) so'zlargina qo'shilgan.
+# Manzil va yo'l haqi
+KEYWORDS_YONALISH = [
+    # Lotin
+    'chichiqdan 1 ayol bor uchkuprikka keladi', "chirchiqdan uchko'prikka keladi",
+    'maksim gorkidan', 'maksim gorkiydan', 'maksuim gorkidan', 'maxim gorkiydan',
+    'toshkendan margilonga qanchekan',
 
-# --- ODAM / KISHI / QIZ / AYOL BOR — kirillcha ---
-KEYWORDS_TRANSLIT_ODAM_BOR = [
-    '1 киши бор еди', '1 киши бор екан', '1 киши екан', '1киши бор', '1киши екан', '1одам бор',
-    '1та қиз бола бор', '1та қиз бор', '2 киши бор еди', '2 киши бор екан', '2 киши екан',
-    '2 кишимиз', '2-киши бор', '2-та аёлкиши бор', '2-та киши бор', '2-та одам бор', '2киши бор',
-    '2киши екан', '2кишимиз', '3 киши бор еди', '3 киши бор екан', '3 киши екан', '3 кишимиз',
-    '3-киши бор', '3-та аёлкиши бор', '3-та киши бор', '3-та одам бор', '3киши бор', '3киши екан',
-    '3кишимиз', '4 киши бор еди', '4 киши бор екан', '4 кишимиз', '4-киши бор', '4-та аёлкиши бор',
-    '4-та киши бор', '4-та одам бор', '4киши бор', '4киши екан', '4кишимиз',
-    'аёл киши бор машина сорашябди', 'аёллар бор мошина керак', 'багдодан 1киши бор',
-    'ертагага қоқонга 1киши', 'одам бор еди', 'одам бор екан', 'одам боракан', 'одам.бор',
-    'одамбор', 'риштонга 1киши', 'риштонга 1киши бор', 'риштонга 2киши', 'риштонга 3киши',
-    'риштонга 4киши', 'риштонга бир киши', 'тоwга 1киши', 'тоwга 2киши', 'тоwга 3киши',
-    'тоwга 4киши', 'тортта одам бор', 'тошкенга 1киши', 'тошкенга 1киши бор', 'тошкенда одам бор',
-    'тошкендан боғдодга одам бор', 'тошкендан фарғонага одам бор', 'тошкентга 1киши',
-    'тошкентга 1киши бор', 'тошкентга 1та одам бор', 'тошкентга 2киши', 'тошкентга 3киши',
-    'тошкентга 4киши', 'тошкентдан 1 киши беринг деган', 'тошкентдан 1 киши беринг деганга',
-    'тошкентдан 2 киши беринг деган', 'тошкентдан 2 киши беринг деганга',
-    'тошкентдан 3 киши беринг деган', 'тошкентдан 3 киши беринг деганга',
-    'тошкентдан 4 киши беринг деган', 'тошкентдан 4 киши беринг деганга',
-    'тошкентдан багдодга одам бор', 'тошкентдан бир киши', 'тошкентдан риштонга 1одам бор',
-    'тошкетга 1киши', 'учкоприкда 1киши', 'учкоприкдан 1киши', 'фаргонага 2киши',
-    'фаргонага одам бор', 'фаргонадан 1киши', 'фарғонага 1киши', 'фарғонага 3киши',
-    'фарғонага 4киши', 'янгиюлдан 1 киши', 'янгиқоргондан 1киши', 'ғазалкантдан 2 киши',
-    'қоқонга 1киши', 'қоқонга одам бор', 'қоқондан одам бор', "rishtonga 2kishi bor ekan", 
-    "kim oladi", "tom bagaj kerak",
-]
-
-# --- MASHINA / MOSHINA KERAK — kirillcha ---
-KEYWORDS_TRANSLIT_MASHINA_KERAK = [
-    'жентра керак', 'йенгил машина керак', 'кобалт керак', 'машина кера', 'машина кераа',
-    'машина керак еди', 'машина керек', 'машина топаман',
-]
-
-# --- POCHTA / DOSTAVKA — kirillcha ---
-KEYWORDS_TRANSLIT_POCHTA_DOSTAVKA = [
-    'дастафка', 'дастафка бор', 'почта борми',
-]
-
-# --- KETADI / KETMOQCHI — kirillcha ---
-KEYWORDS_TRANSLIT_KETADI_BOSHQA = [
-    'багдодга кетиши керак',
-]
-
-# --- BOSHQA KALIT SO'ZLAR — kirillcha ---
-KEYWORDS_TRANSLIT_BOSHQA = [
-    '1 киwи бор еди', '1 киwи бор екан', '1 та камларга', '1та камла', '1та камларга',
-    '2 киwи бор еди', '2 киwи бор екан', '2 киwимиз', '2киwимиз', '3 киwи бор еди',
-    '3 киwи бор екан', '3 киwимиз', '3киwимиз', '4 киwи бор еди', '4 киwи бор екан', '4 киwимиз',
-    '4киwимиз', 'багажга юк бор', 'биринчи сўраганга', 'битта камларга', 'боши борми',
-    'ким юрябди', 'ришотондан 1киwи', 'ришотондан 1киwи бор', 'срочни ким юрябди',
-    'срочни юрадиган тахи керак', 'тошкентдан 1 киwи беринг деган',
-    'тошкентдан 1 киwи беринг деганга', 'тошкентдан 2 киwи беринг деганга',
-    'тошкентдан 3 киwи беринг деганга', 'тошкентдан 4 киwи беринг деганга', 'фаргонага ким юрябди',
-    'юк бор', 'юредиганла борми', 'юредиганлар боми', 'юредиганлар борми',
-    "пучта бор",
-]
-
-KEYWORDS_TRANSLIT = (
-    KEYWORDS_TRANSLIT_ODAM_BOR +
-    KEYWORDS_TRANSLIT_MASHINA_KERAK +
-    KEYWORDS_TRANSLIT_POCHTA_DOSTAVKA +
-    KEYWORDS_TRANSLIT_KETADI_BOSHQA +
-    KEYWORDS_TRANSLIT_BOSHQA
-)
-
-# Foydalanuvchi tasdiqlagan qo'shimcha iboralar (24 lotincha + 24 kirillcha).
-KEYWORDS_ADDITIONAL_LATIN = [
-    'chichiqdan 1 ayol bor uchkuprikka keladi',
-    'chirchiqdan 1 ayol bor',
-    'chirchiqdan bir ayol bor',
-    'chirchiqdan 1ta ayol bor',
-    'chirchiqdan uchkoprikka ayol bor',
-    'chirchiqdan uchko‘prikka keladi',
-    'ayollar bolsin',
-    'ayollar bo‘lsin',
-    'ayol kishi bolsin',
-    'ayol kishisi bo‘lsin',
-    'ayoli bor mashina kerak',
-    'ayollar bor mashina bormi',
-    '1kishi xozirga ekan',
-    '1 kishi hozirga ekan',
-    'bir kishi hozirga ekan',
-    '1ta odam hozirga bor',
-    'hozirga 1 kishi bor ekan',
-    'hozirga bir odam bor',
-    'maksuim gorkidan',
-    'maksim gorkidan',
-    'maksim gorkiydan',
-    'maxim gorkiydan',
-    'maksim gorkiydan odam bor',
-    'maksim gorkiydan 1 kishi bor',
-]
-
-KEYWORDS_ADDITIONAL_CYRILLIC = [
+    # Kirill
+    'максим горкидан', 'максим горкийдан', 'максуим горкидан', 'чирчиқдан учкўприкка келади',
     'чичиқдан 1 аёл бор учкуприкка келади',
-    'чирчиқдан 1 аёл бор',
-    'чирчиқдан бир аёл бор',
-    'чирчиқдан 1та аёл бор',
-    'чирчиқдан учкоприкка аёл бор',
-    'чирчиқдан учкўприкка келади',
-    'аёллар болсин',
-    'аёллар бўлсин',
-    'аёл киши болсин',
-    'аёл кишиси бўлсин',
-    'аёли бор машина керак',
-    'аёллар бор машина борми',
-    '1киши хозирга экан',
-    '1 киши ҳозирга экан',
-    'бир киши ҳозирга экан',
-    '1та одам ҳозирга бор',
-    'ҳозирга 1 киши бор экан',
-    'ҳозирга бир одам бор',
-    'максуим горкидан',
-    'максим горкидан',
-    'максим горкийдан',
-    'максим горкийдан',
-    'максим горкийдан одам бор',
-    'максим горкийдан 1 киши бор',
 ]
 
-# Lotincha va kirillcha ro'yxatlar birlashtiriladi, aniq takrorlar olib tashlanadi.
+# Boshqa iboralar
+KEYWORDS_BOSHQA = [
+    # Lotin
+    "birinchi so'raganga",
+
+    # Kirill
+    'биринчи сўраганга',
+]
+
 KEYWORDS = list(dict.fromkeys(
-    KEYWORDS_BASE + KEYWORDS_TRANSLIT +
-    KEYWORDS_ADDITIONAL_LATIN + KEYWORDS_ADDITIONAL_CYRILLIC
+    KEYWORDS_ODAM_BOR +
+    KEYWORDS_MASHINA +
+    KEYWORDS_POCHTA +
+    KEYWORDS_KETISH +
+    KEYWORDS_YONALISH +
+    KEYWORDS_BOSHQA
 ))
 
 WHITESPACE_RE = re.compile(r'\s+')
