@@ -6,11 +6,11 @@ from collections import Counter, OrderedDict
 from contextlib import suppress
 from html import escape
 from random import randint
-from telethon import TelegramClient, events
+from telethon import TelegramClient, errors, events, utils
 from telethon.extensions import html as telegram_html
 from telethon.tl.types import (
-    Channel, Chat, User, InputUser, InputUserFromMessage, InputPeerUser,
-    InputPeerUserFromMessage, InputMessageEntityMentionName, MessageEntityTextUrl,
+    Channel, Chat, User, PeerUser, InputUser, InputUserFromMessage, InputPeerUser,
+    InputPeerUserFromMessage, InputPeerSelf, InputMessageEntityMentionName, MessageEntityTextUrl,
 )
 
 # =================== TELEGRAM API ===================
@@ -442,7 +442,7 @@ def chat_info_from_entity(chat):
 def sender_info_from_entity(sender, sender_id, cached=None):
     display_name = ' '.join(part for part in (
         getattr(sender, 'first_name', None), getattr(sender, 'last_name', None),
-    ) if part).strip() or getattr(sender, 'title', None) or 'Foydalanuvchi'
+    ) if part).strip() or getattr(sender, 'title', None) or 'Фойдаланувчи'
     info = {
         'id': sender_id,
         'is_user': isinstance(sender, User),
@@ -450,7 +450,7 @@ def sender_info_from_entity(sender, sender_id, cached=None):
         'phone': getattr(sender, 'phone', None),
         'display_name': display_name,
         'input_user': InputUser(sender_id, sender.access_hash)
-        if isinstance(sender, User) and sender.access_hash is not None and not sender.min else None,
+        if isinstance(sender, User) and sender.access_hash and not sender.min else None,
     }
     if cached:
         # Qisqa entity to'liq keshdagi mavjud aloqa ma'lumotini yo'qotmasin.
@@ -458,7 +458,7 @@ def sender_info_from_entity(sender, sender_id, cached=None):
             info['phone'] = cached.get('phone')
         if getattr(sender, 'min', False) and not info['username']:
             info['username'] = cached.get('username')
-        if display_name == 'Foydalanuvchi':
+        if display_name == 'Фойдаланувчи':
             info['display_name'] = cached.get('display_name') or display_name
         if info['input_user'] is None:
             info['input_user'] = cached.get('input_user')
@@ -619,85 +619,113 @@ def choose_confidence(text):
     return randint(30, 60) if LARGE_PASSENGER_COUNT_RE.search(text) else randint(70, 100)
 
 
-def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_author=None):
-    # Asl mazmun va ajratilgan xatboshilar saqlanadi; ortiqcha bo'sh joylar qisqaradi.
-    body = '\n'.join(line.strip() for line in text.splitlines()).strip()
-    body = re.sub(r'\n{3,}', '\n\n', body)
-
-    phone = normalize_profile_phone(sender_info.get('phone')) if sender_info else None
+def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_author=None,
+                        *, confidence=None):
+    profile_phone = normalize_profile_phone(sender_info.get('phone')) if sender_info else None
+    phone = profile_phone
     if not phone:
         for match in PHONE_RE.finditer(text):
             phone = normalize_phone(match.group())
             if phone:
                 break
     profile_url = None
-    username = sender_info.get('username') if sender_info else None
+    is_user = sender_info and sender_info.get('is_user')
+    username = sender_info.get('username') if is_user else None
     if sender_info:
-        owner_display = escape(shorten(sender_info.get('display_name') or 'Foydalanuvchi', 100))
+        owner_display = escape(shorten(sender_info.get('display_name') or 'Фойдаланувчи', 100))
         if username:
             profile_url = f'https://t.me/{username}'
-        elif sender_info.get('is_user') and sender_info.get('id'):
+        elif is_user and sender_info.get('id'):
             profile_url = f"tg://user?id={sender_info['id']}"
+        elif is_user and profile_phone:
+            profile_url = f'https://t.me/{profile_phone}'
     else:
-        owner_display = escape(shorten(post_author, 64)) if post_author else 'Anonim (guruh nomidan)'
+        owner_display = escape(shorten(post_author, 64)) if post_author else 'Аноним (гуруҳ номидан)'
 
     if profile_url:
         owner_display = f'<a href="{escape(profile_url, quote=True)}">{owner_display}</a>'
+    if confidence is None:
+        confidence = choose_confidence(text)
     lines = [
-        '✅ <b>Yo‘lovchi xabari</b>',
+        '✅ <b>Янги заказ</b>',
         '',
-        f'🎯 <b>Ishonch:</b> {choose_confidence(text)}%',
+        f'🎯 <b>Ишонч:</b> {confidence}%',
         '',
-        f'👤 <b>Mijoz:</b> {owner_display}',
+        f'👤 <b>Мижоз:</b> {owner_display}',
         '',
-        '📞 <b>Telefon:</b> ' + (escape(phone) if phone else 'Berkitilgan'),
+        '📞 <b>Телефон:</b> ' + (escape(phone) if phone else 'Беркитилган'),
         '',
-        '📝 <b>Matn:</b>',
+        '📝 <b>Матн:</b>',
         '',
-        '<b>' + escape(shorten(body, MAX_BODY_UNITS)) + '</b>',
+        '<b>' + escape(shorten(text, MAX_BODY_UNITS)) + '</b>',
     ]
-    # ID havolasi har bir qabul qiluvchida ochilishini bot tekshira olmaydi.
-    # Telefon va username yo'q bo'lgandagina asl xabarni zaxira aloqa yo'li qilamiz.
-    original_url = None
-    if not phone and not username:
+    if profile_url:
+        lines.extend(['', f'👤 <a href="{escape(profile_url, quote=True)}">Мижоз личкаси</a>'])
+    # Asl xabar havolasi shaxsiy profil havolasiga qo'shimcha zaxira bo'ladi.
+    if not profile_url or (not phone and not username):
         original_url = build_message_link(chat_id, chat_info.get('username'), msg_id)
-    if original_url:
-        lines.extend(['', f'📨 <a href="{escape(original_url, quote=True)}">Asl xabarga o‘tish</a>'])
-    elif profile_url:
-        lines.extend(['', f'👤 <a href="{escape(profile_url, quote=True)}">Mijoz lichkasi</a>'])
-    lines.extend(['', '<a href="https://t.me/habarchi_super_bot">AVTO XABARCHI BOT</a>'])
+        if original_url:
+            lines.extend(['', f'📨 <a href="{escape(original_url, quote=True)}">Асл хабарга ўтиш</a>'])
+    lines.extend(['', '<a href="https://t.me/habarchi_super_bot">АВТО ХАБАРЧИ БОТ</a>'])
     return '\n'.join(lines)
 
 
 # =================== HANDLER ===================
-def prepare_profile_mention(message_text, sender_info, event):
-    """Username yo'q bo'lsa, nik havolasi uchun tayyor InputUser ishlatiladi.
+def input_user_from_peer(peer, sender_id):
+    if isinstance(peer, InputPeerSelf):
+        return utils.get_input_user(peer)
+    if isinstance(peer, InputPeerUserFromMessage) and peer.user_id == sender_id:
+        return utils.get_input_user(peer)
+    if isinstance(peer, InputPeerUser) and peer.user_id == sender_id and peer.access_hash:
+        return utils.get_input_user(peer)
+    return None
 
-    Oddiy HTML parser ID'ni keshdan topolmasa havolani o'chirishi mumkin.
-    Manba xabari/profilidagi ma'lumotdan foydalanish qo'shimcha RPC talab qilmaydi.
-    """
-    if not sender_info or not sender_info.get('is_user') or sender_info.get('username'):
-        return message_text, {'parse_mode': 'html'}
-    input_user = sender_info.get('input_user')
-    if input_user is None:
-        input_sender = getattr(event, 'input_sender', None)
-        if isinstance(input_sender, InputPeerUser):
-            input_user = InputUser(input_sender.user_id, input_sender.access_hash)
-        elif isinstance(input_sender, InputPeerUserFromMessage):
-            input_user = InputUserFromMessage(input_sender.peer, input_sender.msg_id, input_sender.user_id)
-    if input_user is None:
-        input_chat = getattr(event, 'input_chat', None)
-        if input_chat is not None:
-            input_user = InputUserFromMessage(input_chat, event.id, sender_info['id'])
-    if input_user is None:
-        # Sessiyadagi odatiy ID yechimi qoladi; taxminiy access_hash ishlatilmaydi.
-        return message_text, {'parse_mode': 'html'}
+
+async def get_profile_input(event, sender_info):
+    """Username bo'lmasa, profilni Telegramdagi asl xabar orqali ham topish mumkin."""
+    sender_id = sender_info['id']
+    input_user = sender_info.get('input_user') or input_user_from_peer(
+        getattr(event, 'input_sender', None), sender_id,
+    )
+    if input_user is not None:
+        return input_user
+
+    input_chat = getattr(event, 'input_chat', None)
+    if input_chat is None and hasattr(event, 'get_input_chat'):
+        try:
+            input_chat = await asyncio.wait_for(event.get_input_chat(), timeout=METADATA_TIMEOUT)
+        except (OSError, ValueError, errors.RPCError) as exc:
+            logger.debug('Manba chat olinmadi: %s: %s', event.chat_id, exc)
+    if input_chat is not None:
+        return InputUserFromMessage(input_chat, event.id, sender_id)
+
+    # Hodisada manba chat bo'lmasa, Telethon sessiyasidagi profilni tekshiramiz.
+    try:
+        peer = await asyncio.wait_for(client.get_input_entity(PeerUser(sender_id)), timeout=METADATA_TIMEOUT)
+    except (OSError, ValueError, errors.RPCError) as exc:
+        logger.debug('Mijoz profili olinmadi: %s: %s', sender_id, exc)
+        return None
+    return input_user_from_peer(peer, sender_id)
+
+
+def prepare_profile_mention(message_text, sender_id, input_user):
+    """Ism va lichka havolasini bir xil Telegram profiliga bog'laydi."""
     plain, entities = telegram_html.parse(message_text)
-    profile_url = f"tg://user?id={sender_info['id']}"
+    profile_url = f'tg://user?id={sender_id}'
     for index, entity in enumerate(entities):
         if isinstance(entity, MessageEntityTextUrl) and entity.url == profile_url:
             entities[index] = InputMessageEntityMentionName(entity.offset, entity.length, input_user)
     return plain, {'parse_mode': None, 'formatting_entities': entities}
+
+
+async def send_announcement(entity, message_text, formatting, fallback):
+    try:
+        await client.send_message(entity, message_text, **formatting, link_preview=False)
+    except (errors.EntityMentionUserInvalidError, errors.UserIdInvalidError, errors.UserInvalidError):
+        if fallback is None:
+            raise
+        # Telegram profilni rad etsa, faqat shu manzilga zaxira havola bilan yuboramiz.
+        await client.send_message(entity, fallback(), parse_mode='html', link_preview=False)
 
 
 async def observe_update(update):
@@ -723,14 +751,31 @@ async def handler(event):
         if not TARGET_ENTITIES:
             raise RuntimeError('Yuborish manzillari tayyor emas')
         chat_info, sender_info = await asyncio.gather(get_chat_info(event), get_sender_info(event))
-        message_text = format_announcement(
-            text, event.chat_id, event.id, chat_info, sender_info,
-            getattr(event.message, 'post_author', None),
-        )
-        message_text, formatting = prepare_profile_mention(message_text, sender_info, event)
+        confidence = choose_confidence(text)
+        post_author = getattr(event.message, 'post_author', None)
+
+        def render(sender):
+            return format_announcement(
+                text, event.chat_id, event.id, chat_info, sender, post_author, confidence=confidence,
+            )
+
+        formatting = {'parse_mode': 'html'}
+        fallback = None
+        if sender_info and sender_info.get('is_user') and not sender_info.get('username'):
+            input_user = await get_profile_input(event, sender_info)
+            fallback = lambda: render({**sender_info, 'id': None})
+            if input_user is not None:
+                message_text, formatting = prepare_profile_mention(
+                    render(sender_info), sender_info['id'], input_user,
+                )
+            else:
+                message_text = fallback()
+                fallback = None
+        else:
+            message_text = render(sender_info)
         # InputPeer oldindan topilgan: har e'londa manzilni SQLite'dan izlamaydi.
         results = await asyncio.gather(*(
-            client.send_message(entity, message_text, **formatting, link_preview=False)
+            send_announcement(entity, message_text, formatting, fallback)
             for entity in TARGET_ENTITIES.values()
         ), return_exceptions=True)
         for target_id, result in zip(TARGET_ENTITIES, results):
