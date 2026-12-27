@@ -190,10 +190,10 @@ class FormatTests(unittest.TestCase):
         self.assertIn('tg://user?id=42', formatted)
         self.assertIn('Ali <Valiyev> 🚕', plain)
 
-    def test_original_message_link_supplements_both_profile_links(self):
-        for username, phone, expected in (
-            (None, None, True), ('test_user', None, False),
-            (None, '998901234567', False), ('test_user', '998901234567', False),
+    def test_profile_links_exclude_original_message_link(self):
+        for username, phone in (
+            (None, None), ('test_user', None),
+            (None, '998901234567'), ('test_user', '998901234567'),
         ):
             with self.subTest(username=username, phone=phone):
                 formatted = self.format('odam bor', sender={
@@ -201,23 +201,23 @@ class FormatTests(unittest.TestCase):
                     'phone': phone, 'display_name': 'Ali',
                 })
                 plain, entities = html.parse(formatted)
-                self.assertEqual('Асл хабарга ўтиш' in plain, expected)
+                self.assertNotIn('Асл хабарга ўтиш', plain)
                 self.assertIn('Мижоз личкаси', plain)
-                if expected:
-                    urls = [e.url for e in entities if getattr(e, 'url', None)]
-                    self.assertIn('https://t.me/c/1234567890/7', urls)
-                    self.assertEqual(urls.count('tg://user?id=42'), 2)
+                profile_url = f'https://t.me/{username}' if username else 'tg://user?id=42'
+                urls = [e.url for e in entities if getattr(e, 'url', None)]
+                self.assertEqual(urls.count(profile_url), 2)
 
     def test_phone_in_message_suppresses_original_message_fallback(self):
         for text in ('odam bor +998901234567', '91 151 34 16 2 kishi bor'):
-            formatted = self.format(text)
+            formatted = self.format(text, sender=None)
+            self.assertNotIn('Мижоз личкаси', formatted)
             self.assertNotIn('Асл хабарга ўтиш', formatted)
 
     def test_original_message_fallback_uses_public_source_username(self):
         formatted = bot.format_announcement(
             'odam bor', -1001234567890, 73,
             {'title': 'Taxi', 'username': 'source_taxi'},
-            {'id': 42, 'is_user': True, 'username': None, 'phone': None, 'display_name': 'Ali'},
+            None, post_author='Ali',
         )
         plain, entities = html.parse(formatted)
         encoded = plain.encode('utf-16-le')
@@ -226,8 +226,8 @@ class FormatTests(unittest.TestCase):
             for e in entities if getattr(e, 'url', None)
         }
         self.assertEqual(links['Асл хабарга ўтиш'], 'https://t.me/source_taxi/73')
-        self.assertEqual(links['Ali'], 'tg://user?id=42')
-        self.assertEqual(links['Мижоз личкаси'], links['Ali'])
+        self.assertNotIn('Мижоз личкаси', links)
+        self.assertNotIn('Ali', links)
 
     def test_sender_entity_supplies_telegram_display_name(self):
         info = bot.sender_info_from_entity(make_event().sender, 42)
@@ -454,6 +454,7 @@ class HandlerTests(unittest.IsolatedAsyncioTestCase):
         mentions = [e for e in call.kwargs['formatting_entities'] if isinstance(e, InputMessageEntityMentionName)]
         labels = [plain[2 * e.offset:2 * (e.offset + e.length)].decode('utf-16-le') for e in mentions]
         self.assertEqual(labels, ['Ali', 'Мижоз личкаси'])
+        self.assertNotIn('Асл хабарга ўтиш', call.args[1])
         self.assertTrue(all(e.user_id == InputUserFromMessage(source, event.id, 42) for e in mentions))
 
     async def test_missing_chat_uses_session_profile_or_original_message(self):
@@ -464,7 +465,9 @@ class HandlerTests(unittest.IsolatedAsyncioTestCase):
         first, second = self.client.send_message.await_args_list
         mentions = [e for e in first.kwargs['formatting_entities'] if isinstance(e, InputMessageEntityMentionName)]
         self.assertEqual([e.user_id for e in mentions], [InputUser(42, 123)] * 2)
+        self.assertNotIn('Асл хабарга ўтиш', first.args[1])
         self.assertIn('Асл хабарга ўтиш', second.args[1])
+        self.assertIn('https://t.me/c/1234567890/7', second.args[1])
         self.assertNotIn('tg://user?', second.args[1])
         self.assertNotIn('Мижоз личкаси', second.args[1])
 

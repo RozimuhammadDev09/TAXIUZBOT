@@ -661,8 +661,7 @@ def format_announcement(text, chat_id, msg_id, chat_info, sender_info, post_auth
     ]
     if profile_url:
         lines.extend(['', f'👤 <a href="{escape(profile_url, quote=True)}">Мижоз личкаси</a>'])
-    # Asl xabar havolasi shaxsiy profil havolasiga qo'shimcha zaxira bo'ladi.
-    if not profile_url or (not phone and not username):
+    elif not phone:
         original_url = build_message_link(chat_id, chat_info.get('username'), msg_id)
         if original_url:
             lines.extend(['', f'📨 <a href="{escape(original_url, quote=True)}">Асл хабарга ўтиш</a>'])
